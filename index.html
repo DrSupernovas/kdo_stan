@@ -1,23 +1,51 @@
 <!DOCTYPE html>
 <html lang="fr">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Pour Stan</title>
-<meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#ffc83c">
-<link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css">
-</head>
-<body>
-<canvas id="scene"></canvas>
-<button id="zone" type="button" aria-label="Le cadeau"></button>
-<p id="consigne" aria-live="polite"></p>
-<button id="son" type="button" aria-label="Couper le son"><svg viewBox="0 0 24 24"><path d="M4 9.500h3.500L12 5.500v13L7.500 14.500H4Z"/><path class="onde" d="M15.500 9a4.200 4.200 0 0 1 0 6"/><path class="croix" d="m15.500 9.500 5 5m0-5-5 5"/></svg></button>
-<button id="refaire" type="button" aria-label="Tout recommencer" hidden><svg viewBox="0 0 24 24"><path d="M18.600 8.200A7.700 7.700 0 1 0 19.700 13"/><path d="M19.300 3.800l-.3 5-4.900-.6"/></svg></button>
-<button id="papier" type="button" aria-live="polite"></button>
-<button id="ampoule" type="button" aria-label="Un indice"><svg viewBox="0 0 32 32"><path class="rayons" d="M16 1.500v3M5.500 5.500l2.100 2.200M26.500 5.500l-2.100 2.200M1.800 15.500h3M27.200 15.500h3"/><path class="verre" d="M12.400 23.200c-.2-2.300-4-3.800-4-8.300a7.600 7.600 0 0 1 15.200 0c0 4.500-3.800 6-4 8.300Z"/><path class="fil" d="M13.400 15.200l1.700 1.900 1.700-2 1.800 2"/><path class="culot" d="M12.700 26h6.600M13.900 28.800h4.200"/></svg><img src="mots/indice.png" alt="Indice"></button>
-<canvas id="cf" hidden></canvas>
-<script type="module" src="app.js"></script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Pour Stan</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#ffc83c" />
+    <link rel="icon" href="logo.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="logo.png" />
+    <meta property="og:title" content="Pour Stan" />
+    <meta property="og:description" content="Un paquet à ouvrir. Bonne chance." />
+    <meta property="og:image" content="https://drsupernovas.github.io/kdo_stan/logo.png" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+    <button id="zone" type="button" aria-label="Le cadeau"></button>
+    <p id="consigne" aria-live="polite"></p>
+    <button id="son" type="button" aria-label="Couper le son">
+      <svg viewBox="0 0 24 24">
+        <path d="M4 9.500h3.500L12 5.500v13L7.500 14.500H4Z" />
+        <path class="onde" d="M15.500 9a4.200 4.200 0 0 1 0 6" />
+        <path class="croix" d="m15.500 9.500 5 5m0-5-5 5" />
+      </svg>
+    </button>
+    <button id="refaire" type="button" aria-label="Tout recommencer" hidden>
+      <svg viewBox="0 0 24 24">
+        <path d="M18.600 8.200A7.700 7.700 0 1 0 19.700 13" />
+        <path d="M19.300 3.800l-.3 5-4.900-.6" />
+      </svg>
+    </button>
+    <button id="papier" type="button" aria-live="polite"></button>
+    <button id="ampoule" type="button" aria-label="Un indice">
+      <svg viewBox="0 0 32 32">
+        <path
+          class="rayons"
+          d="M16 1.500v3M5.500 5.500l2.100 2.200M26.500 5.500l-2.100 2.200M1.800 15.500h3M27.200 15.500h3"
+        />
+        <path
+          class="verre"
+          d="M12.400 23.200c-.2-2.300-4-3.800-4-8.300a7.600 7.600 0 0 1 15.200 0c0 4.500-3.800 6-4 8.300Z"
+        />
+        <path class="fil" d="M13.400 15.200l1.700 1.900 1.700-2 1.800 2" />
+        <path class="culot" d="M12.700 26h6.600M13.900 28.800h4.200" /></svg
+      ><img src="mots/indice.png" alt="Indice" />
+    </button>
+    <canvas id="cf" hidden></canvas>
+    <script type="module" src="app.js"></script>
+  </body>
 </html>

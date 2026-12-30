@@ -43,29 +43,29 @@
 "10.png",
 2
 ],
-"Fais glisser le rabat vers le haut": [
+"Fais glisser ton doigt pour déchirer": [
 "11.png",
 2
 ],
-"Fais glisser ton doigt pour déchirer": [
+"Fais glisser ton doigt pour tourner le paquet": [
 "12.png",
 2
 ],
-"Fais glisser ton doigt pour tourner le paquet": [
-"13.png",
-2
-],
 "Fais sortir la pièce dorée": [
-"14.png",
+"13.png",
 1
 ],
 "Garde le doigt appuyé, et tire": [
-"15.png",
+"14.png",
 1
 ],
 "Il manque encore des indices": [
-"16.png",
+"15.png",
 1
+],
+"Il manque la fin du lien, redemande-le": [
+"16.png",
+2
 ],
 "Joue la chanson du jour": [
 "17.png",
@@ -79,52 +79,60 @@
 "19.png",
 1
 ],
-"Refais l'image": [
+"Prends-la en photo !": [
 "20.png",
 1
 ],
-"Regarde bien cette image…": [
+"Refais l'image": [
 "21.png",
 1
 ],
-"Remets sa tête à l'endroit": [
+"Regarde bien cette image…": [
 "22.png",
 1
 ],
-"Rien ici… continue de tourner": [
+"Remets sa tête à l'endroit": [
 "23.png",
 1
 ],
-"Soulève le couvercle": [
+"Retourne la carte": [
 "24.png",
 1
 ],
-"Tire sur le ruban": [
+"Rien ici… continue de tourner": [
 "25.png",
 1
 ],
-"Touche le cadeau": [
+"Soulève le couvercle": [
 "26.png",
 1
 ],
-"Tourne le paquet": [
+"Tire sur le ruban": [
 "27.png",
 1
 ],
-"Tout recommencer ? Touche encore la flèche": [
+"Touche le cadeau": [
 "28.png",
+1
+],
+"Tourne le paquet": [
+"29.png",
+1
+],
+"Tout recommencer ? Touche encore la flèche": [
+"30.png",
 2
 ],
 "Un bouton change aussi ses voisins": [
-"29.png",
+"31.png",
 2
 ],
 "Un cadenas ! Tourne le paquet": [
-"30.png",
+"32.png",
 1
 ],
 "Une seule couleur par tube": [
-"31.png",
+"33.png",
 1
 ]
 }

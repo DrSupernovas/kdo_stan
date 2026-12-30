@@ -2,59 +2,224 @@
 import * as T from './lib/three.module.js';
 
 export class Tissu {
-  constructor(nx, ny, place, du, dv, pli, plat = null) { // du, dv : un pas régulier, ou la liste des positions ; plat(i, j) : la place de chaque point sur la feuille à plat
-    const n = nx * ny, c = [], idx = []; this.nx = nx; this.ny = ny; this.n = n;
-    this.p = new Float32Array(n * 3); this.fixe = new Uint8Array(n).fill(1); this.etire = 1; this.actif = false; this.calme = 0;
-    const U = (i) => (du.length ? du[i] : i * du), W = (j) => (dv.length ? dv[j] : j * dv);
-    const lie = (i, j, k, l, f, long) => { if (k >= 0 && k < nx && l < ny) { const A = plat?.(i, j), B = plat?.(k, l), a = plat ? B[0] - A[0] : U(k) - U(i), b = plat ? B[1] - A[1] : W(l) - W(j); c.push([(j * nx + i) * 3, (l * nx + k) * 3, Math.hypot(a, b), f, long, a, b]); } };
-    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-      this.p.set(place(i, j), (j * nx + i) * 3);
-      lie(i, j, i + 1, j, 1, 0); lie(i, j, i, j + 1, 1, 1); lie(i, j, i + 1, j + 1, .6, 1); lie(i, j, i - 1, j + 1, .6, 1); lie(i, j, i + 2, j, pli, 0); lie(i, j, i, j + 2, pli, 1);
-      if (i < nx - 1 && j < ny - 1) { const b = j * nx + i; idx.push(b, b + 1, b + nx, b + 1, b + nx + 1, b + nx); }
-    }
-    this.o = this.p.slice(); this.repos = this.p.slice(); this.c = c;
-    this.g = new T.BufferGeometry(); this.g.setAttribute('position', new T.BufferAttribute(this.p.slice(), 3)); this.g.setIndex(idx); this.g.computeVertexNormals();
-  }
-  uv(nom, f) { const u = new Float32Array(this.n * 2); for (let k = 0; k < this.n; k++) u.set(f(k % this.nx, Math.floor(k / this.nx)), k * 2); this.g.setAttribute(nom, new T.BufferAttribute(u, 2)); }
-  lancer(k, vx, vy, vz, h) { this.fixe[k] = 0; const a = k * 3; this.o[a] = this.p[a] - vx * h; this.o[a + 1] = this.p[a + 1] - vy * h; this.o[a + 2] = this.p[a + 2] - vz * h; }
-  froisser(lignes, f) { // des plis qui restent : la feuille garde la marque
-    for (const c of this.c) if (c[3] < .5) { const a = c[0] / 3, b = c[1] / 3, x = (a % this.nx + b % this.nx) / 2 / (this.nx - 1), y = (Math.floor(a / this.nx) + Math.floor(b / this.nx)) / 2 / (this.ny - 1); let m = 1; for (const [nx, ny, d] of lignes) if (Math.abs(x * nx + y * ny - d) < .06) m = Math.min(m, f); c[2] *= m; }
-  }
-  poser(k, x, y, z) { const a = k * 3; this.o.set([this.p[a], this.p[a + 1], this.p[a + 2]], a); this.p[a] = x; this.p[a + 1] = y; this.p[a + 2] = z; }
-  pas(h, { gravite, air, boite, sol, boules, relief }) { // boite : { e: demi-côté, y: hauteur, c et s : cosinus et sinus si elle est tournée } ; boules : [x, y, z, rayon]
-    const { p, o, fixe, c, n } = this, g = gravite * h * h, ca = boite?.c ?? 1, sa = boite?.s ?? 0; let agite = 0;
-    for (let k = 0, a = 0; k < n; k++, a += 3) if (!fixe[k]) {
-      const vx = (p[a] - o[a]) * air, vy = (p[a + 1] - o[a + 1]) * air, vz = (p[a + 2] - o[a + 2]) * air; o[a] = p[a]; o[a + 1] = p[a + 1]; o[a + 2] = p[a + 2];
-      p[a] += vx; p[a + 1] += vy - g; p[a + 2] += vz; agite = Math.max(agite, Math.abs(vx) + Math.abs(vy) + Math.abs(vz));
-    }
-    for (let t = 0; t < 9; t++) {
-      for (const [a, b, l0, f, long, lx, ly] of c) {
-        const la = fixe[a / 3], lb = fixe[b / 3]; if (la && lb) continue;
-        const dx = p[b] - p[a], dy = p[b + 1] - p[a + 1], dz = p[b + 2] - p[a + 2], d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, l = long && this.etire !== 1 ? Math.hypot(lx, ly * this.etire) : l0, s = (d - l) / d * f / (la || lb ? 1 : 2);
-        if (!la) { p[a] += dx * s; p[a + 1] += dy * s; p[a + 2] += dz * s; } if (!lb) { p[b] -= dx * s; p[b + 1] -= dy * s; p[b + 2] -= dz * s; }
+  constructor(colonnes, lignes, place, pasU, pasV, pli, plat = null) {
+    // du, dv : un pas régulier, ou la liste des positions, plat(i, j) : la place de chaque point sur la feuille à plat
+    const total = colonnes * lignes;
+    const liens = [];
+    const idx = [];
+    this.nx = colonnes;
+    this.ny = lignes;
+    this.n = total;
+    this.p = new Float32Array(total * 3);
+    this.fixe = new Uint8Array(total).fill(1);
+    this.etire = 1;
+    this.actif = false;
+    this.calme = 0;
+    const posU = (i) => (pasU.length ? pasU[i] : i * pasU);
+    const posV = (j) => (pasV.length ? pasV[j] : j * pasV);
+
+    const lie = (i, j, k, ligne, force, long) => {
+      if (k >= 0 && k < colonnes && ligne < lignes) {
+        const pointA = plat?.(i, j);
+        const pointB = plat?.(k, ligne);
+        const ecartX = plat ? pointB[0] - pointA[0] : posU(k) - posU(i);
+        const ecartY = plat ? pointB[1] - pointA[1] : posV(ligne) - posV(j);
+
+        liens.push([
+          (j * colonnes + i) * 3,
+          (ligne * colonnes + k) * 3,
+          Math.hypot(ecartX, ecartY),
+          force,
+          long,
+          ecartX,
+          ecartY,
+        ]);
       }
-      if (t % 3 === 2) for (let k = 0, a = 0; k < n; k++, a += 3) if (!fixe[k]) {
-        if (boite) {
-          const X = sa ? p[a] * ca - p[a + 2] * sa : p[a], Z = sa ? p[a] * sa + p[a + 2] * ca : p[a + 2], px = boite.e - Math.abs(X), pz = boite.e - Math.abs(Z), py = boite.y - p[a + 1];
-          if (px > 0 && pz > 0 && py > 0) {
-            if (py < px && py < pz) { p[a + 1] = boite.y; o[a] += (p[a] - o[a]) * .12; o[a + 2] += (p[a + 2] - o[a + 2]) * .12; o[a + 1] = p[a + 1]; }
-            else if (sa) { const x = px < pz ? Math.sign(X) * boite.e : X, z = px < pz ? Z : Math.sign(Z) * boite.e; p[a] = o[a] = x * ca + z * sa; p[a + 2] = o[a + 2] = z * ca - x * sa; }
-            else if (px < pz) { p[a] = Math.sign(p[a]) * boite.e; o[a] = p[a]; } else { p[a + 2] = Math.sign(p[a + 2]) * boite.e; o[a + 2] = p[a + 2]; }
+    };
+
+    for (let j = 0; j < lignes; j++) {
+      for (let i = 0; i < colonnes; i++) {
+        this.p.set(place(i, j), (j * colonnes + i) * 3);
+        lie(i, j, i + 1, j, 1, 0);
+        lie(i, j, i, j + 1, 1, 1);
+        lie(i, j, i + 1, j + 1, 0.6, 1);
+        lie(i, j, i - 1, j + 1, 0.6, 1);
+        lie(i, j, i + 2, j, pli, 0);
+        lie(i, j, i, j + 2, pli, 1);
+        if (i < colonnes - 1 && j < lignes - 1) {
+          const point = j * colonnes + i;
+          idx.push(point, point + 1, point + colonnes, point + 1, point + colonnes + 1, point + colonnes);
+        }
+      }
+    }
+
+    this.o = this.p.slice();
+    this.repos = this.p.slice();
+    this.c = liens;
+    this.g = new T.BufferGeometry();
+    this.g.setAttribute('position', new T.BufferAttribute(this.p.slice(), 3));
+    this.g.setIndex(idx);
+    this.g.computeVertexNormals();
+  }
+
+  uv(nom, calcul) {
+    const u = new Float32Array(this.n * 2);
+    for (let k = 0; k < this.n; k++) {
+      u.set(calcul(k % this.nx, Math.floor(k / this.nx)), k * 2);
+    }
+    this.g.setAttribute(nom, new T.BufferAttribute(u, 2));
+  }
+
+  lancer(k, vitesseX, vitesseY, vitesseZ, duree) {
+    this.fixe[k] = 0;
+    const debut = k * 3;
+    this.o[debut] = this.p[debut] - vitesseX * duree;
+    this.o[debut + 1] = this.p[debut + 1] - vitesseY * duree;
+    this.o[debut + 2] = this.p[debut + 2] - vitesseZ * duree;
+  }
+
+  froisser(lignes, force) {
+    // des plis qui restent : la feuille garde la marque
+    for (const lien of this.c) {
+      if (lien[3] < 0.5) {
+        const pointA = lien[0] / 3;
+        const pointB = lien[1] / 3;
+        const x = ((pointA % this.nx) + (pointB % this.nx)) / 2 / (this.nx - 1);
+        const y = (Math.floor(pointA / this.nx) + Math.floor(pointB / this.nx)) / 2 / (this.ny - 1);
+        let pli = 1;
+        for (const [normaleX, normaleY, decalage] of lignes) {
+          if (Math.abs(x * normaleX + y * normaleY - decalage) < 0.06) {
+            pli = Math.min(pli, force);
           }
         }
-        if (boules) for (const [bx, by, bz, br] of boules) {
-          const dx = p[a] - bx, dy = p[a + 1] - by, dz = p[a + 2] - bz, d2 = dx * dx + dy * dy + dz * dz; if (d2 > br * br || d2 < 1e-8) continue;
-          const f = br / Math.sqrt(d2) - 1; p[a] += dx * f; p[a + 1] += dy * f; p[a + 2] += dz * f; for (let i = 0; i < 3; i++) o[a + i] += (p[a + i] - o[a + i]) * .5;
-        }
-        let bas = sol; if (relief) { const i = Math.floor(p[a] / relief.pas + relief.n / 2), j = Math.floor(p[a + 2] / relief.pas + relief.n / 2); if (i >= 0 && j >= 0 && i < relief.n && j < relief.n) bas = Math.max(sol, Math.min(relief.h[j * relief.n + i], p[a + 1] + .014)); } // ce qui traîne déjà par terre
-        if (p[a + 1] < bas) { p[a + 1] = bas; o[a + 1] = bas; o[a] += (p[a] - o[a]) * .35; o[a + 2] += (p[a + 2] - o[a + 2]) * .35; }
+        lien[2] *= pli;
       }
     }
-    this.calme = agite < .0009 ? this.calme + 1 : 0;
   }
+
+  poser(k, x, y, z) {
+    const debut = k * 3;
+    this.o.set([this.p[debut], this.p[debut + 1], this.p[debut + 2]], debut);
+    this.p[debut] = x;
+    this.p[debut + 1] = y;
+    this.p[debut + 2] = z;
+  }
+
+  pas(duree, { gravite, air, boite, sol, relief }) {
+    // boite : { e: demi-côté, y: hauteur, c et s : cosinus et sinus si elle est tournée }
+    const { p: points, o: avant, fixe, c: liens, n: nombre } = this;
+    const chute = gravite * duree * duree;
+    const cosinus = boite?.c ?? 1;
+    const sinus = boite?.s ?? 0;
+    let agite = 0;
+
+    for (let k = 0, n1 = 0; k < nombre; k++, n1 += 3) {
+      if (!fixe[k]) {
+        const vitesseX = (points[n1] - avant[n1]) * air;
+        const vitesseY = (points[n1 + 1] - avant[n1 + 1]) * air;
+        const vitesseZ = (points[n1 + 2] - avant[n1 + 2]) * air;
+        avant[n1] = points[n1];
+        avant[n1 + 1] = points[n1 + 1];
+        avant[n1 + 2] = points[n1 + 2];
+        points[n1] += vitesseX;
+        points[n1 + 1] += vitesseY - chute;
+        points[n1 + 2] += vitesseZ;
+        agite = Math.max(agite, Math.abs(vitesseX) + Math.abs(vitesseY) + Math.abs(vitesseZ));
+      }
+    }
+
+    for (let t = 0; t < 9; t++) {
+      for (const [pointA, pointB, repos, force, long, liberteX, liberteY] of liens) {
+        const fixeA = fixe[pointA / 3];
+        const fixeB = fixe[pointB / 3];
+        if (fixeA && fixeB) continue;
+        const ecartX = points[pointB] - points[pointA];
+        const ecartY = points[pointB + 1] - points[pointA + 1];
+        const ecartZ = points[pointB + 2] - points[pointA + 2];
+        const distance = Math.sqrt(ecartX * ecartX + ecartY * ecartY + ecartZ * ecartZ) || 1e-6;
+        const longueur = long && this.etire !== 1 ? Math.hypot(liberteX, liberteY * this.etire) : repos;
+        const correction = (((distance - longueur) / distance) * force) / (fixeA || fixeB ? 1 : 2);
+        if (!fixeA) {
+          points[pointA] += ecartX * correction;
+          points[pointA + 1] += ecartY * correction;
+          points[pointA + 2] += ecartZ * correction;
+        }
+        if (!fixeB) {
+          points[pointB] -= ecartX * correction;
+          points[pointB + 1] -= ecartY * correction;
+          points[pointB + 2] -= ecartZ * correction;
+        }
+      }
+
+      if (t % 3 === 2) {
+        for (let k = 0, n1 = 0; k < nombre; k++, n1 += 3) {
+          if (!fixe[k]) {
+            if (boite) {
+              const localX = sinus ? points[n1] * cosinus - points[n1 + 2] * sinus : points[n1];
+              const localZ = sinus ? points[n1] * sinus + points[n1 + 2] * cosinus : points[n1 + 2];
+              const bordX = boite.e - Math.abs(localX);
+              const bordZ = boite.e - Math.abs(localZ);
+              const bordY = boite.y - points[n1 + 1];
+
+              if (bordX > 0 && bordZ > 0 && bordY > 0) {
+                if (bordY < bordX && bordY < bordZ) {
+                  points[n1 + 1] = boite.y;
+                  avant[n1] += (points[n1] - avant[n1]) * 0.12;
+                  avant[n1 + 2] += (points[n1 + 2] - avant[n1 + 2]) * 0.12;
+                  avant[n1 + 1] = points[n1 + 1];
+                } else if (sinus) {
+                  const x = bordX < bordZ ? Math.sign(localX) * boite.e : localX;
+                  const z = bordX < bordZ ? localZ : Math.sign(localZ) * boite.e;
+                  points[n1] = avant[n1] = x * cosinus + z * sinus;
+                  points[n1 + 2] = avant[n1 + 2] = z * cosinus - x * sinus;
+                } else if (bordX < bordZ) {
+                  points[n1] = Math.sign(points[n1]) * boite.e;
+                  avant[n1] = points[n1];
+                } else {
+                  points[n1 + 2] = Math.sign(points[n1 + 2]) * boite.e;
+                  avant[n1 + 2] = points[n1 + 2];
+                }
+              }
+            }
+
+            let bas = sol;
+
+            if (relief) {
+              const i = Math.floor(points[n1] / relief.pas + relief.n / 2);
+              const j = Math.floor(points[n1 + 2] / relief.pas + relief.n / 2);
+              if (i >= 0 && j >= 0 && i < relief.n && j < relief.n) {
+                bas = Math.max(sol, Math.min(relief.h[j * relief.n + i], points[n1 + 1] + 0.014));
+              }
+            } // ce qui traîne déjà par terre
+
+            if (points[n1 + 1] < bas) {
+              points[n1 + 1] = bas;
+              avant[n1 + 1] = bas;
+              avant[n1] += (points[n1] - avant[n1]) * 0.35;
+              avant[n1 + 2] += (points[n1 + 2] - avant[n1 + 2]) * 0.35;
+            }
+          }
+        }
+      }
+    }
+
+    this.calme = agite < 0.0009 ? this.calme + 1 : 0;
+  }
+
   dessiner(fente) {
-    const q = this.g.attributes.position; q.array.set(this.p);
-    if (fente) { const nx = this.nx, m = ((this.ny - 1) * nx + (nx >> 1)) * 3, d = m - nx * 3; for (let i = 0; i < 3; i++) q.array[m + i] += (this.p[d + i] - this.p[m + i]) * 1.3; }
-    q.needsUpdate = true; this.g.computeVertexNormals();
+    const positions = this.g.attributes.position;
+    positions.array.set(this.p);
+
+    if (fente) {
+      const colonnes = this.nx;
+      const milieu = ((this.ny - 1) * colonnes + (colonnes >> 1)) * 3;
+      const debut = milieu - colonnes * 3;
+      for (let i = 0; i < 3; i++) {
+        positions.array[milieu + i] += (this.p[debut + i] - this.p[milieu + i]) * 1.3;
+      }
+    }
+
+    positions.needsUpdate = true;
+    this.g.computeVertexNormals();
   }
 }

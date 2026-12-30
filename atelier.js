@@ -1,49 +1,596 @@
-// L'atelier : bois verni, laiton, laque, verre et lueurs, partagés par toutes les énigmes.
+// matières et petites formes communes à toutes les énigmes
 import * as T from './lib/three.module.js';
-let STUDIO = null; export function reglerStudio(t) { STUDIO = t; } // ce qui se reflète dans les métaux
+
+let STUDIO = null;
+export function reglerStudio(t) {
+  STUDIO = t;
+} // reflets des métaux
+
 export function creerAtelier(aniso) {
-  const image = (l, h, d) => { const c = document.createElement('canvas'); c.width = l; c.height = h; d(c.getContext('2d'), l, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = aniso; return t; };
-  const poser = (m) => { m.castShadow = m.receiveShadow = true; return m; }, muet = (m) => { m.raycast = () => {}; return m; };
-  const teinter = (hex, k) => '#' + new T.Color(hex).lerp(new T.Color(k > 0 ? '#ffffff' : '#000000'), Math.abs(k)).getHexString();
-  const veines = (a, b, c, n = 150) => { const t = image(1024, 1024, (x, l, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, a); g.addColorStop(.5, b); g.addColorStop(1, a); x.fillStyle = g; x.fillRect(0, 0, l, h); for (let i = 0; i < n; i++) { const y = Math.random() * h, p = Math.random() * 6, f = 1 + Math.floor(Math.random() * 3), m = 4 + Math.random() * 16; x.strokeStyle = c; x.globalAlpha = .05 + Math.random() * .22; x.lineWidth = .8 + Math.random() * 4.5; x.beginPath(); for (let u = 0; u <= l; u += 32) x.lineTo(u, y + Math.sin(u / l * Math.PI * 2 * f + p) * m); x.stroke(); } x.globalAlpha = 1; }); t.wrapS = t.wrapT = T.RepeatWrapping; return t; };
-  const NOYER = veines('#6b3516', '#8a4a20', '#2c1206'), ERABLE = veines('#e9c890', '#f3d9a8', '#a8743a', 90), SOMBRE = veines('#3a1d0e', '#4a2712', '#1a0a03', 110); NOYER.repeat.set(.75, .75); SOMBRE.repeat.set(.7, .7); ERABLE.repeat.set(.8, .8);
-  const noyer = new T.MeshPhysicalMaterial({ map: NOYER, roughness: .42, clearcoat: .7, clearcoatRoughness: .18 }), erable = new T.MeshPhysicalMaterial({ map: ERABLE, roughness: .5, clearcoat: .4, clearcoatRoughness: .3, color: '#e8dcc8' }), sombre = new T.MeshStandardMaterial({ map: SOMBRE, roughness: .7 });
-  const laiton = new T.MeshPhysicalMaterial({ color: '#e0a63c', metalness: 1, roughness: .27, envMap: STUDIO }), acier = new T.MeshPhysicalMaterial({ color: '#dfe3e8', metalness: 1, roughness: .16, envMap: STUDIO });
-  const laque = (color, o) => new T.MeshPhysicalMaterial({ color, roughness: .32, clearcoat: 1, clearcoatRoughness: .08, ...o });
-  const rond = (l, h, r) => { const f = new T.Shape(), a = l / 2 - r, b = h / 2 - r, q = Math.PI / 2; f.absarc(a, -b, r, -q, 0); f.absarc(a, b, r, 0, q); f.absarc(-a, b, r, q, 2 * q); f.absarc(-a, -b, r, 2 * q, 3 * q); return f; }; // sans point en double, sinon les coins se grignotent
-  const pave = (l, h, e, r = .03, b = .012) => new T.ExtrudeGeometry(rond(l - 2 * b, h - 2 * b, Math.max(.005, r - b)), { depth: Math.max(.001, e - 2 * b), bevelEnabled: true, bevelSize: b, bevelThickness: b, bevelSegments: 4, curveSegments: 8 }).translate(0, 0, b);
-  function plaquer(g, l, h) { const p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) / l + .5, p.getY(i) / h + .5); return g; } // une image bien calée sur tout le devant
-  const LUEUR = image(128, 128, (x) => { const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.25, 'rgba(255,255,255,.5)'); g.addColorStop(.6, 'rgba(255,255,255,.12)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); });
-  const lueur = (c, t) => muet(new T.Mesh(new T.PlaneGeometry(t, t), new T.MeshBasicMaterial({ map: LUEUR, color: c, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false })));
-  /* un cadre en noyer verni, avec un filet et des coins en laiton */
-  function cadre(g, { l = 1.24, h = 1.12, arriere = -.05, avant = .05, trou = null }) {
-    const e = .085, a = l / 2 - .012, b = h / 2 - .012, A = l / 2 + e, B = h / 2 + e, f = rond(2 * A, 2 * B, .07); let forme = f;
-    if (trou) { const [y0, y1] = trou, r = .07; forme = new T.Shape(); forme.moveTo(A, y1); forme.lineTo(A, y1 + .02); forme.absarc(A - r, B - r, r, 0, Math.PI / 2); forme.absarc(-A + r, B - r, r, Math.PI / 2, Math.PI); forme.absarc(-A + r, -B + r, r, Math.PI, Math.PI * 1.5); forme.absarc(A - r, -B + r, r, -Math.PI / 2, 0); forme.lineTo(A, y0); forme.lineTo(a, y0); forme.lineTo(a, -b); forme.lineTo(-a, -b); forme.lineTo(-a, b); forme.lineTo(a, b); forme.lineTo(a, y1); }
-    else { const t = new T.Path(); t.moveTo(-a, -b); t.lineTo(-a, b); t.lineTo(a, b); t.lineTo(a, -b); t.closePath(); f.holes.push(t); }
-    const m = poser(new T.Mesh(new T.ExtrudeGeometry(forme, { depth: avant - arriere - .032, bevelEnabled: true, bevelSize: .014, bevelThickness: .016, bevelSegments: 4, curveSegments: 10 }), noyer)); m.position.z = arriere + .016; g.add(m);
-    for (const s of arriere > -.06 && avant < .06 ? [1, -1] : [1]) { const z = s > 0 ? avant : arriere; for (const x of [-1, 1]) for (const y of [-1, 1]) { const c = poser(new T.Mesh(new T.SphereGeometry(.03, 20, 12), laiton)); c.scale.z = .55; c.position.set(x * (A - .045), y * (B - .045), z); g.add(c); } }
-    const filet = (w, k, x, y) => { const q = new T.Mesh(new T.BoxGeometry(w, k, .012), laiton); q.position.set(x, y, avant); g.add(q); }, i = .024; filet(2 * a + 2 * i, .01, 0, b + i); filet(2 * a + 2 * i, .01, 0, -b - i); filet(.01, 2 * b + 2 * i, -a - i, 0); if (!trou) filet(.01, 2 * b + 2 * i, a + i, 0);
-    const fond = poser(new T.Mesh(new T.BoxGeometry(l, h, .04), sombre)); fond.position.z = 0; g.add(fond);
+  const image = (largeur, hauteur, dessiner) => {
+    const toile = document.createElement('canvas');
+    toile.width = largeur;
+    toile.height = hauteur;
+    dessiner(toile.getContext('2d'), largeur, hauteur);
+    const texture = new T.CanvasTexture(toile);
+    texture.colorSpace = T.SRGBColorSpace;
+    texture.anisotropy = aniso;
+    return texture;
+  };
+
+  const poser = (objet) => {
+    objet.castShadow = objet.receiveShadow = true;
+    return objet;
+  };
+  const muet = (objet) => {
+    objet.raycast = () => {};
+    return objet;
+  };
+  const teinter = (hex, k) =>
+    '#' + new T.Color(hex).lerp(new T.Color(k > 0 ? '#ffffff' : '#000000'), Math.abs(k)).getHexString();
+
+  const veines = (bords, milieu, trait, nombre = 150) => {
+    const t = image(1024, 1024, (ctx, largeur, hauteur) => {
+      const degrade = ctx.createLinearGradient(0, 0, 0, hauteur);
+      degrade.addColorStop(0, bords);
+      degrade.addColorStop(0.5, milieu);
+      degrade.addColorStop(1, bords);
+      ctx.fillStyle = degrade;
+      ctx.fillRect(0, 0, largeur, hauteur);
+
+      for (let i = 0; i < nombre; i++) {
+        const y = Math.random() * hauteur;
+        const phase = Math.random() * 6;
+        const vagues = 1 + Math.floor(Math.random() * 3);
+        const amplitude = 4 + Math.random() * 16;
+        ctx.strokeStyle = trait;
+        ctx.globalAlpha = 0.05 + Math.random() * 0.22;
+        ctx.lineWidth = 0.8 + Math.random() * 4.5;
+        ctx.beginPath();
+        for (let u = 0; u <= largeur; u += 32) {
+          ctx.lineTo(u, y + Math.sin((u / largeur) * Math.PI * 2 * vagues + phase) * amplitude);
+        }
+        ctx.stroke();
+      }
+
+      ctx.globalAlpha = 1;
+    });
+
+    t.wrapS = t.wrapT = T.RepeatWrapping;
+    return t;
+  };
+
+  const NOYER = veines('#6b3516', '#8a4a20', '#2c1206');
+  const ERABLE = veines('#e9c890', '#f3d9a8', '#a8743a', 90);
+  const SOMBRE = veines('#3a1d0e', '#4a2712', '#1a0a03', 110);
+  NOYER.repeat.set(0.75, 0.75);
+  SOMBRE.repeat.set(0.7, 0.7);
+  ERABLE.repeat.set(0.8, 0.8);
+
+  const noyer = new T.MeshPhysicalMaterial({
+    map: NOYER,
+    roughness: 0.42,
+    clearcoat: 0.7,
+    clearcoatRoughness: 0.18,
+  });
+
+  const erable = new T.MeshPhysicalMaterial({
+    map: ERABLE,
+    roughness: 0.5,
+    clearcoat: 0.4,
+    clearcoatRoughness: 0.3,
+    color: '#e8dcc8',
+  });
+
+  const sombre = new T.MeshStandardMaterial({
+    map: SOMBRE,
+    roughness: 0.7,
+  });
+
+  const laiton = new T.MeshPhysicalMaterial({
+    color: '#e0a63c',
+    metalness: 1,
+    roughness: 0.27,
+    envMap: STUDIO,
+  });
+
+  const acier = new T.MeshPhysicalMaterial({
+    color: '#dfe3e8',
+    metalness: 1,
+    roughness: 0.16,
+    envMap: STUDIO,
+  });
+
+  const laque = (color, options) =>
+    new T.MeshPhysicalMaterial({
+      color,
+      roughness: 0.32,
+      clearcoat: 1,
+      clearcoatRoughness: 0.08,
+      ...options,
+    });
+
+  const rond = (largeur, hauteur, rayon) => {
+    const forme = new T.Shape();
+    const coinX = largeur / 2 - rayon;
+    const coinY = hauteur / 2 - rayon;
+    const quart = Math.PI / 2;
+    forme.absarc(coinX, -coinY, rayon, -quart, 0);
+    forme.absarc(coinX, coinY, rayon, 0, quart);
+    forme.absarc(-coinX, coinY, rayon, quart, 2 * quart);
+    forme.absarc(-coinX, -coinY, rayon, 2 * quart, 3 * quart);
+    return forme;
+  }; // pas de point en double sinon les coins buguent
+
+  const pave = (largeur, hauteur, epaisseur, rayon = 0.03, biseau = 0.012) =>
+    new T.ExtrudeGeometry(rond(largeur - 2 * biseau, hauteur - 2 * biseau, Math.max(0.005, rayon - biseau)), {
+      depth: Math.max(0.001, epaisseur - 2 * biseau),
+      bevelEnabled: true,
+      bevelSize: biseau,
+      bevelThickness: biseau,
+      bevelSegments: 4,
+      curveSegments: 8,
+    }).translate(0, 0, biseau);
+
+  function plaquer(geometrie, largeur, hauteur) {
+    const positions = geometrie.attributes.position;
+    const uvs = geometrie.attributes.uv;
+    for (let i = 0; i < positions.count; i++) {
+      uvs.setXY(i, positions.getX(i) / largeur + 0.5, positions.getY(i) / hauteur + 0.5);
+    }
+    return geometrie;
+  } // cale l'image sur toute la face avant
+
+  const LUEUR = image(128, 128, (ctx) => {
+    const degrade = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    degrade.addColorStop(0, 'rgba(255,255,255,1)');
+    degrade.addColorStop(0.25, 'rgba(255,255,255,.5)');
+    degrade.addColorStop(0.6, 'rgba(255,255,255,.12)');
+    degrade.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = degrade;
+    ctx.fillRect(0, 0, 128, 128);
+  });
+
+  const lueur = (couleur, t) =>
+    muet(
+      new T.Mesh(
+        new T.PlaneGeometry(t, t),
+        new T.MeshBasicMaterial({
+          map: LUEUR,
+          color: couleur,
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+          blending: T.AdditiveBlending,
+          toneMapped: false,
+        }),
+      ),
+    );
+
+  // cadre en bois avec les bords en laiton
+  function cadre(
+    groupe,
+    { l: largeur = 1.24, h: hauteur = 1.12, arriere = -0.05, avant = 0.05, trou = null },
+  ) {
+    const bord = 0.085;
+    const dedansX = largeur / 2 - 0.012;
+    const dedansY = hauteur / 2 - 0.012;
+    const dehorsX = largeur / 2 + bord;
+    const dehorsY = hauteur / 2 + bord;
+    const plein = rond(2 * dehorsX, 2 * dehorsY, 0.07);
+    let forme = plein;
+
+    if (trou) {
+      const [bas, haut] = trou;
+      const arrondi = 0.07;
+      forme = new T.Shape();
+      forme.moveTo(dehorsX, haut);
+      forme.lineTo(dehorsX, haut + 0.02);
+      forme.absarc(dehorsX - arrondi, dehorsY - arrondi, arrondi, 0, Math.PI / 2);
+      forme.absarc(-dehorsX + arrondi, dehorsY - arrondi, arrondi, Math.PI / 2, Math.PI);
+      forme.absarc(-dehorsX + arrondi, -dehorsY + arrondi, arrondi, Math.PI, Math.PI * 1.5);
+      forme.absarc(dehorsX - arrondi, -dehorsY + arrondi, arrondi, -Math.PI / 2, 0);
+      forme.lineTo(dehorsX, bas);
+      forme.lineTo(dedansX, bas);
+      forme.lineTo(dedansX, -dedansY);
+      forme.lineTo(-dedansX, -dedansY);
+      forme.lineTo(-dedansX, dedansY);
+      forme.lineTo(dedansX, dedansY);
+      forme.lineTo(dedansX, haut);
+    } else {
+      const decoupe = new T.Path();
+      decoupe.moveTo(-dedansX, -dedansY);
+      decoupe.lineTo(-dedansX, dedansY);
+      decoupe.lineTo(dedansX, dedansY);
+      decoupe.lineTo(dedansX, -dedansY);
+      decoupe.closePath();
+      plein.holes.push(decoupe);
+    }
+
+    const bois = poser(
+      new T.Mesh(
+        new T.ExtrudeGeometry(forme, {
+          depth: avant - arriere - 0.032,
+          bevelEnabled: true,
+          bevelSize: 0.014,
+          bevelThickness: 0.016,
+          bevelSegments: 4,
+          curveSegments: 10,
+        }),
+        noyer,
+      ),
+    );
+
+    bois.position.z = arriere + 0.016;
+    groupe.add(bois);
+
+    for (const cote of arriere > -0.06 && avant < 0.06 ? [1, -1] : [1]) {
+      const z = cote > 0 ? avant : arriere;
+
+      for (const x of [-1, 1]) {
+        for (const y of [-1, 1]) {
+          const coin = poser(new T.Mesh(new T.SphereGeometry(0.03, 20, 12), laiton));
+          coin.scale.z = 0.55;
+          coin.position.set(x * (dehorsX - 0.045), y * (dehorsY - 0.045), z);
+          groupe.add(coin);
+        }
+      }
+    }
+
+    const filet = (longueur, k, x, y) => {
+      const barre = new T.Mesh(new T.BoxGeometry(longueur, k, 0.012), laiton);
+      barre.position.set(x, y, avant);
+      groupe.add(barre);
+    };
+    const i = 0.024;
+    filet(2 * dedansX + 2 * i, 0.01, 0, dedansY + i);
+    filet(2 * dedansX + 2 * i, 0.01, 0, -dedansY - i);
+    filet(0.01, 2 * dedansY + 2 * i, -dedansX - i, 0);
+    if (!trou) {
+      filet(0.01, 2 * dedansY + 2 * i, dedansX + i, 0);
+    }
+    const fond = poser(new T.Mesh(new T.BoxGeometry(largeur, hauteur, 0.04), sombre));
+    fond.position.z = 0;
+    groupe.add(fond);
   }
-  return { image, poser, muet, teinter, noyer, erable, sombre, laiton, acier, STUDIO, laque, rond, pave, plaquer, lueur, cadre };
+
+  return {
+    image,
+    poser,
+    muet,
+    teinter,
+    noyer,
+    erable,
+    sombre,
+    laiton,
+    acier,
+    STUDIO,
+    laque,
+    rond,
+    pave,
+    plaquer,
+    lueur,
+    cadre,
+  };
 }
-/* les dessins peints : les mêmes sur le cadenas et dans l'image, il faut pouvoir les compter */
-const TOUR = Math.PI * 2, clair = (c, k) => '#' + new T.Color(c).lerp(new T.Color(k > 0 ? '#ffffff' : '#200800'), Math.abs(k)).getHexString();
+
+// dessins du cadenas et du puzzle (les mêmes, il faut les compter)
+const TOUR = Math.PI * 2;
+const clair = (couleur, k) =>
+  '#' + new T.Color(couleur).lerp(new T.Color(k > 0 ? '#ffffff' : '#200800'), Math.abs(k)).getHexString();
+
 export const dessins = {
-  bougie(x, a, b, e, c = '#ff5fa2') { const g = x.createLinearGradient(a - 15 * e, 0, a + 15 * e, 0); g.addColorStop(0, clair(c, -.22)); g.addColorStop(.35, clair(c, .4)); g.addColorStop(1, clair(c, -.18)); x.fillStyle = g; x.beginPath(); x.roundRect(a - 15 * e, b - 40 * e, 30 * e, 116 * e, 7 * e); x.fill(); x.save(); x.clip(); x.strokeStyle = 'rgba(255,255,255,.75)'; x.lineWidth = 8 * e; for (let i = -1; i < 5; i++) { x.beginPath(); x.moveTo(a - 22 * e, b + (i * 30 - 20) * e); x.lineTo(a + 22 * e, b + (i * 30 - 44) * e); x.stroke(); } x.restore(); const h = x.createRadialGradient(a, b - 74 * e, 0, a, b - 74 * e, 62 * e); h.addColorStop(0, 'rgba(255,214,90,.75)'); h.addColorStop(1, 'rgba(255,214,90,0)'); x.fillStyle = h; x.fillRect(a - 62 * e, b - 136 * e, 124 * e, 124 * e); const f = (c2, l, k, y) => { x.fillStyle = c2; x.beginPath(); x.moveTo(a, b + (y - k) * e); x.bezierCurveTo(a + l * e, b + (y - k * .3) * e, a + l * e, b + (y + k * .55) * e, a, b + (y + k * .6) * e); x.bezierCurveTo(a - l * e, b + (y + k * .55) * e, a - l * e, b + (y - k * .3) * e, a, b + (y - k) * e); x.fill(); }; f('#ff7a1a', 26, 42, -70); f('#ffd23f', 17, 28, -64); f('#fffbe0', 9, 15, -58); },
-  soleil(x, a, b, e) { x.fillStyle = '#ff9d1f'; for (let i = 0; i < 12; i++) { const w = i * TOUR / 12, r = i % 2 ? 58 : 66; x.beginPath(); x.moveTo(a + Math.cos(w - .17) * 38 * e, b + Math.sin(w - .17) * 38 * e); x.lineTo(a + Math.cos(w) * r * e, b + Math.sin(w) * r * e); x.lineTo(a + Math.cos(w + .17) * 38 * e, b + Math.sin(w + .17) * 38 * e); x.fill(); } const g = x.createRadialGradient(a - 12 * e, b - 14 * e, 2, a, b, 42 * e); g.addColorStop(0, '#fff3a0'); g.addColorStop(.7, '#ffc928'); g.addColorStop(1, '#ff9d1f'); x.fillStyle = g; x.beginPath(); x.arc(a, b, 40 * e, 0, 7); x.fill(); },
-  coeur(x, a, b, e) { const f = () => { x.beginPath(); x.moveTo(a, b + 42 * e); x.bezierCurveTo(a - 78 * e, b - 8 * e, a - 38 * e, b - 58 * e, a, b - 18 * e); x.bezierCurveTo(a + 38 * e, b - 58 * e, a + 78 * e, b - 8 * e, a, b + 42 * e); }, g = x.createRadialGradient(a - 16 * e, b - 20 * e, 3, a, b, 58 * e); g.addColorStop(0, '#ff8fb0'); g.addColorStop(.45, '#f0245a'); g.addColorStop(1, '#a80d38'); f(); x.fillStyle = g; x.fill(); x.fillStyle = 'rgba(255,255,255,.7)'; x.beginPath(); x.ellipse(a - 22 * e, b - 20 * e, 9 * e, 5 * e, -.7, 0, 7); x.fill(); },
-  ballon(x, a, b, e, c = '#25a9b8') { x.strokeStyle = '#8a5a2a'; x.lineWidth = 4 * e; x.beginPath(); x.moveTo(a, b + 100 * e); x.bezierCurveTo(a + 34 * e, b + 125 * e, a - 24 * e, b + 145 * e, a + 6 * e, b + 172 * e); x.stroke(); const g = x.createRadialGradient(a - 26 * e, b - 34 * e, 4, a, b, 100 * e); g.addColorStop(0, clair(c, .75)); g.addColorStop(.4, c); g.addColorStop(1, clair(c, -.45)); x.fillStyle = g; x.beginPath(); x.moveTo(a, b + 94 * e); x.bezierCurveTo(a - 100 * e, b + 30 * e, a - 84 * e, b - 92 * e, a, b - 92 * e); x.bezierCurveTo(a + 84 * e, b - 92 * e, a + 100 * e, b + 30 * e, a, b + 94 * e); x.fill(); x.beginPath(); x.moveTo(a, b + 88 * e); x.lineTo(a - 13 * e, b + 108 * e); x.lineTo(a + 13 * e, b + 108 * e); x.fill(); x.fillStyle = 'rgba(255,255,255,.75)'; x.beginPath(); x.ellipse(a - 30 * e, b - 40 * e, 11 * e, 23 * e, .5, 0, 7); x.fill(); },
+  bougie(ctx, cx, cy, echelle, couleur = '#ff5fa2') {
+    const degrade = ctx.createLinearGradient(cx - 15 * echelle, 0, cx + 15 * echelle, 0);
+    degrade.addColorStop(0, clair(couleur, -0.22));
+    degrade.addColorStop(0.35, clair(couleur, 0.4));
+    degrade.addColorStop(1, clair(couleur, -0.18));
+    ctx.fillStyle = degrade;
+    ctx.beginPath();
+    ctx.roundRect(cx - 15 * echelle, cy - 40 * echelle, 30 * echelle, 116 * echelle, 7 * echelle);
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    ctx.strokeStyle = 'rgba(255,255,255,.75)';
+    ctx.lineWidth = 8 * echelle;
+
+    for (let i = -1; i < 5; i++) {
+      ctx.beginPath();
+      ctx.moveTo(cx - 22 * echelle, cy + (i * 30 - 20) * echelle);
+      ctx.lineTo(cx + 22 * echelle, cy + (i * 30 - 44) * echelle);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+    const reflet = ctx.createRadialGradient(cx, cy - 74 * echelle, 0, cx, cy - 74 * echelle, 62 * echelle);
+    reflet.addColorStop(0, 'rgba(255,214,90,.75)');
+    reflet.addColorStop(1, 'rgba(255,214,90,0)');
+    ctx.fillStyle = reflet;
+    ctx.fillRect(cx - 62 * echelle, cy - 136 * echelle, 124 * echelle, 124 * echelle);
+
+    const flamme = (teinte, demiLargeur, k, y) => {
+      ctx.fillStyle = teinte;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + (y - k) * echelle);
+
+      ctx.bezierCurveTo(
+        cx + demiLargeur * echelle,
+        cy + (y - k * 0.3) * echelle,
+        cx + demiLargeur * echelle,
+        cy + (y + k * 0.55) * echelle,
+        cx,
+        cy + (y + k * 0.6) * echelle,
+      );
+
+      ctx.bezierCurveTo(
+        cx - demiLargeur * echelle,
+        cy + (y + k * 0.55) * echelle,
+        cx - demiLargeur * echelle,
+        cy + (y - k * 0.3) * echelle,
+        cx,
+        cy + (y - k) * echelle,
+      );
+
+      ctx.fill();
+    };
+
+    flamme('#ff7a1a', 26, 42, -70);
+    flamme('#ffd23f', 17, 28, -64);
+    flamme('#fffbe0', 9, 15, -58);
+  },
+  soleil(ctx, cx, cy, echelle) {
+    ctx.fillStyle = '#ff9d1f';
+
+    for (let i = 0; i < 12; i++) {
+      const angle = (i * TOUR) / 12;
+      const pointe = i % 2 ? 58 : 66;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(angle - 0.17) * 38 * echelle, cy + Math.sin(angle - 0.17) * 38 * echelle);
+      ctx.lineTo(cx + Math.cos(angle) * pointe * echelle, cy + Math.sin(angle) * pointe * echelle);
+      ctx.lineTo(cx + Math.cos(angle + 0.17) * 38 * echelle, cy + Math.sin(angle + 0.17) * 38 * echelle);
+      ctx.fill();
+    }
+
+    const degrade = ctx.createRadialGradient(cx - 12 * echelle, cy - 14 * echelle, 2, cx, cy, 42 * echelle);
+    degrade.addColorStop(0, '#fff3a0');
+    degrade.addColorStop(0.7, '#ffc928');
+    degrade.addColorStop(1, '#ff9d1f');
+    ctx.fillStyle = degrade;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 40 * echelle, 0, 7);
+    ctx.fill();
+  },
+  coeur(ctx, cx, cy, echelle) {
+    const tracer = () => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + 42 * echelle);
+
+      ctx.bezierCurveTo(
+        cx - 78 * echelle,
+        cy - 8 * echelle,
+        cx - 38 * echelle,
+        cy - 58 * echelle,
+        cx,
+        cy - 18 * echelle,
+      );
+
+      ctx.bezierCurveTo(
+        cx + 38 * echelle,
+        cy - 58 * echelle,
+        cx + 78 * echelle,
+        cy - 8 * echelle,
+        cx,
+        cy + 42 * echelle,
+      );
+    };
+
+    const degrade = ctx.createRadialGradient(cx - 16 * echelle, cy - 20 * echelle, 3, cx, cy, 58 * echelle);
+    degrade.addColorStop(0, '#ff8fb0');
+    degrade.addColorStop(0.45, '#f0245a');
+    degrade.addColorStop(1, '#a80d38');
+    tracer();
+    ctx.fillStyle = degrade;
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.7)';
+    ctx.beginPath();
+    ctx.ellipse(cx - 22 * echelle, cy - 20 * echelle, 9 * echelle, 5 * echelle, -0.7, 0, 7);
+    ctx.fill();
+  },
+  ballon(ctx, cx, cy, echelle, couleur = '#25a9b8') {
+    ctx.strokeStyle = '#8a5a2a';
+    ctx.lineWidth = 4 * echelle;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy + 100 * echelle);
+
+    ctx.bezierCurveTo(
+      cx + 34 * echelle,
+      cy + 125 * echelle,
+      cx - 24 * echelle,
+      cy + 145 * echelle,
+      cx + 6 * echelle,
+      cy + 172 * echelle,
+    );
+
+    ctx.stroke();
+    const degrade = ctx.createRadialGradient(cx - 26 * echelle, cy - 34 * echelle, 4, cx, cy, 100 * echelle);
+    degrade.addColorStop(0, clair(couleur, 0.75));
+    degrade.addColorStop(0.4, couleur);
+    degrade.addColorStop(1, clair(couleur, -0.45));
+    ctx.fillStyle = degrade;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy + 94 * echelle);
+
+    ctx.bezierCurveTo(
+      cx - 100 * echelle,
+      cy + 30 * echelle,
+      cx - 84 * echelle,
+      cy - 92 * echelle,
+      cx,
+      cy - 92 * echelle,
+    );
+
+    ctx.bezierCurveTo(
+      cx + 84 * echelle,
+      cy - 92 * echelle,
+      cx + 100 * echelle,
+      cy + 30 * echelle,
+      cx,
+      cy + 94 * echelle,
+    );
+
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(cx, cy + 88 * echelle);
+    ctx.lineTo(cx - 13 * echelle, cy + 108 * echelle);
+    ctx.lineTo(cx + 13 * echelle, cy + 108 * echelle);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.75)';
+    ctx.beginPath();
+    ctx.ellipse(cx - 30 * echelle, cy - 40 * echelle, 11 * echelle, 23 * echelle, 0.5, 0, 7);
+    ctx.fill();
+  },
 };
-/* le grand gâteau, peint avec ses ombres */
-export function peindreGateau(x) {
-  const W = 768, r = (n) => { const v = Math.sin(n * 91.7) * 4375.3; return v - Math.floor(v); }; let g = x.createRadialGradient(384, 330, 40, 384, 330, 600); g.addColorStop(0, '#fffbe9'); g.addColorStop(.55, '#ffe9b8'); g.addColorStop(1, '#ffc871'); x.fillStyle = g; x.fillRect(0, 0, W, W);
-  x.fillStyle = 'rgba(255,255,255,.35)'; for (let i = 0; i < 16; i++) { const a = i * TOUR / 16; x.beginPath(); x.moveTo(384, 330); x.lineTo(384 + Math.cos(a) * 900, 330 + Math.sin(a) * 900); x.lineTo(384 + Math.cos(a + .18) * 900, 330 + Math.sin(a + .18) * 900); x.fill(); }
-  for (let i = 0; i < 46; i++) { const a = r(i) * W, b = 300 + r(i + 60) * 330; if (a > 130 && a < 640) continue; x.save(); x.translate(a, b); x.rotate(r(i + 9) * 6); x.fillStyle = ['#ff5fa2', '#2fae9b', '#ffb01f', '#e5342e'][i % 4]; x.fillRect(-9, -3.5, 18, 7); x.restore(); }
-  x.fillStyle = '#e9b872'; x.fillRect(0, 690, W, 78); x.fillStyle = 'rgba(120,60,10,.22)'; x.beginPath(); x.ellipse(384, 716, 300, 26, 0, 0, 7); x.fill(); g = x.createLinearGradient(0, 650, 0, 712); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#d9cdbb'); x.fillStyle = g; x.beginPath(); x.ellipse(384, 678, 330, 30, 0, 0, 7); x.fill(); x.strokeStyle = '#e0a42c'; x.lineWidth = 5; x.beginPath(); x.ellipse(384, 678, 318, 25, 0, 0, 7); x.stroke();
-  const etage = (l, y, h, c) => { const a = 384 - l / 2; g = x.createLinearGradient(a, 0, a + l, 0); g.addColorStop(0, clair(c, -.34)); g.addColorStop(.3, clair(c, .16)); g.addColorStop(.65, c); g.addColorStop(1, clair(c, -.42)); x.fillStyle = g; x.beginPath(); x.moveTo(a, y); x.lineTo(a, y + h - 16); x.quadraticCurveTo(384, y + h + 24, a + l, y + h - 16); x.lineTo(a + l, y); x.fill(); };
-  const creme = (l, y, n) => { const a = 384 - l / 2 - 8, p = (l + 16) / n; x.save(); x.shadowColor = 'rgba(80,20,0,.35)'; x.shadowBlur = 12; x.shadowOffsetY = 7; g = x.createLinearGradient(a, 0, a + l, 0); g.addColorStop(0, '#e8d6bb'); g.addColorStop(.3, '#ffffff'); g.addColorStop(1, '#ecd9bd'); x.fillStyle = g; x.beginPath(); x.moveTo(a, y); x.quadraticCurveTo(384, y - 44, a + l + 16, y); for (let i = n; i > 0; i--) { const d = 38 + 34 * r(i + n * 7); x.bezierCurveTo(a + i * p, y + d * 1.3, a + (i - 1) * p, y + d * 1.3, a + (i - 1) * p, y + 6); } x.fill(); x.restore(); };
-  etage(530, 500, 178, '#e23a33'); creme(530, 500, 8); [0, 1, 2, 3, 4, 5, 6].forEach((i) => { const a = 164 + i * 73, b = 640 + 17 * Math.sin((i + .5) / 7 * Math.PI); g = x.createRadialGradient(a - 6, b - 6, 1, a, b, 17); const c = ['#ffd23f', '#2fae9b', '#ff8fc0'][i % 3]; g.addColorStop(0, clair(c, .7)); g.addColorStop(.6, c); g.addColorStop(1, clair(c, -.4)); x.fillStyle = g; x.beginPath(); x.arc(a, b, 16, 0, 7); x.fill(); });
-  etage(370, 340, 166, '#ff9a3d'); creme(370, 340, 6); for (let i = 0; i < 26; i++) { const a = 220 + r(i + 3) * 328, b = 322 + r(i + 31) * 28; x.save(); x.translate(a, b); x.rotate(r(i + 71) * 6); x.fillStyle = ['#e5342e', '#2fae9b', '#ffb01f', '#ff5fa2'][i % 4]; x.beginPath(); x.roundRect(-7, -2.5, 14, 5, 2.5); x.fill(); x.restore(); }
-  [286, 384, 482].forEach((a, i) => dessins.bougie(x, a, 252, 1, ['#2fae9b', '#ff5fa2', '#e5342e'][i])); dessins.coeur(x, 384, 450, .92); dessins.soleil(x, 384, 74, 1); dessins.ballon(x, 108, 150, 1, '#ff4f93'); dessins.ballon(x, 660, 168, 1, '#25a9b8');
+
+// le gâteau du puzzle
+export function peindreGateau(ctx) {
+  const TAILLE = 768;
+  const hasard = (graine) => {
+    const v = Math.sin(graine * 91.7) * 4375.3;
+    return v - Math.floor(v);
+  };
+  let degrade = ctx.createRadialGradient(384, 330, 40, 384, 330, 600);
+  degrade.addColorStop(0, '#fffbe9');
+  degrade.addColorStop(0.55, '#ffe9b8');
+  degrade.addColorStop(1, '#ffc871');
+  ctx.fillStyle = degrade;
+  ctx.fillRect(0, 0, TAILLE, TAILLE);
+  ctx.fillStyle = 'rgba(255,255,255,.35)';
+
+  for (let i = 0; i < 16; i++) {
+    const angle = (i * TOUR) / 16;
+    ctx.beginPath();
+    ctx.moveTo(384, 330);
+    ctx.lineTo(384 + Math.cos(angle) * 900, 330 + Math.sin(angle) * 900);
+    ctx.lineTo(384 + Math.cos(angle + 0.18) * 900, 330 + Math.sin(angle + 0.18) * 900);
+    ctx.fill();
+  }
+
+  for (let i = 0; i < 46; i++) {
+    const px = hasard(i) * TAILLE;
+    const py = 300 + hasard(i + 60) * 330;
+    if (px > 130 && px < 640) continue;
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(hasard(i + 9) * 6);
+    ctx.fillStyle = ['#ff5fa2', '#2fae9b', '#ffb01f', '#e5342e'][i % 4];
+    ctx.fillRect(-9, -3.5, 18, 7);
+    ctx.restore();
+  }
+
+  ctx.fillStyle = '#e9b872';
+  ctx.fillRect(0, 690, TAILLE, 78);
+  ctx.fillStyle = 'rgba(120,60,10,.22)';
+  ctx.beginPath();
+  ctx.ellipse(384, 716, 300, 26, 0, 0, 7);
+  ctx.fill();
+  degrade = ctx.createLinearGradient(0, 650, 0, 712);
+  degrade.addColorStop(0, '#ffffff');
+  degrade.addColorStop(1, '#d9cdbb');
+  ctx.fillStyle = degrade;
+  ctx.beginPath();
+  ctx.ellipse(384, 678, 330, 30, 0, 0, 7);
+  ctx.fill();
+  ctx.strokeStyle = '#e0a42c';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.ellipse(384, 678, 318, 25, 0, 0, 7);
+  ctx.stroke();
+
+  const etage = (largeur, y, hauteur, couleur) => {
+    const gauche = 384 - largeur / 2;
+    degrade = ctx.createLinearGradient(gauche, 0, gauche + largeur, 0);
+    degrade.addColorStop(0, clair(couleur, -0.34));
+    degrade.addColorStop(0.3, clair(couleur, 0.16));
+    degrade.addColorStop(0.65, couleur);
+    degrade.addColorStop(1, clair(couleur, -0.42));
+    ctx.fillStyle = degrade;
+    ctx.beginPath();
+    ctx.moveTo(gauche, y);
+    ctx.lineTo(gauche, y + hauteur - 16);
+    ctx.quadraticCurveTo(384, y + hauteur + 24, gauche + largeur, y + hauteur - 16);
+    ctx.lineTo(gauche + largeur, y);
+    ctx.fill();
+  };
+
+  const creme = (largeur, y, vagues) => {
+    const gauche = 384 - largeur / 2 - 8;
+    const pas = (largeur + 16) / vagues;
+    ctx.save();
+    ctx.shadowColor = 'rgba(80,20,0,.35)';
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetY = 7;
+    degrade = ctx.createLinearGradient(gauche, 0, gauche + largeur, 0);
+    degrade.addColorStop(0, '#e8d6bb');
+    degrade.addColorStop(0.3, '#ffffff');
+    degrade.addColorStop(1, '#ecd9bd');
+    ctx.fillStyle = degrade;
+    ctx.beginPath();
+    ctx.moveTo(gauche, y);
+    ctx.quadraticCurveTo(384, y - 44, gauche + largeur + 16, y);
+
+    for (let i = vagues; i > 0; i--) {
+      const goutte = 38 + 34 * hasard(i + vagues * 7);
+
+      ctx.bezierCurveTo(
+        gauche + i * pas,
+        y + goutte * 1.3,
+        gauche + (i - 1) * pas,
+        y + goutte * 1.3,
+        gauche + (i - 1) * pas,
+        y + 6,
+      );
+    }
+
+    ctx.fill();
+    ctx.restore();
+  };
+
+  etage(530, 500, 178, '#e23a33');
+  creme(530, 500, 8);
+
+  [0, 1, 2, 3, 4, 5, 6].forEach((i) => {
+    const px = 164 + i * 73;
+    const py = 640 + 17 * Math.sin(((i + 0.5) / 7) * Math.PI);
+    degrade = ctx.createRadialGradient(px - 6, py - 6, 1, px, py, 17);
+    const couleur = ['#ffd23f', '#2fae9b', '#ff8fc0'][i % 3];
+    degrade.addColorStop(0, clair(couleur, 0.7));
+    degrade.addColorStop(0.6, couleur);
+    degrade.addColorStop(1, clair(couleur, -0.4));
+    ctx.fillStyle = degrade;
+    ctx.beginPath();
+    ctx.arc(px, py, 16, 0, 7);
+    ctx.fill();
+  });
+
+  etage(370, 340, 166, '#ff9a3d');
+  creme(370, 340, 6);
+
+  for (let i = 0; i < 26; i++) {
+    const px = 220 + hasard(i + 3) * 328;
+    const py = 322 + hasard(i + 31) * 28;
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(hasard(i + 71) * 6);
+    ctx.fillStyle = ['#e5342e', '#2fae9b', '#ffb01f', '#ff5fa2'][i % 4];
+    ctx.beginPath();
+    ctx.roundRect(-7, -2.5, 14, 5, 2.5);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  [286, 384, 482].forEach((cx, i) => dessins.bougie(ctx, cx, 252, 1, ['#2fae9b', '#ff5fa2', '#e5342e'][i]));
+  dessins.coeur(ctx, 384, 450, 0.92);
+  dessins.soleil(ctx, 384, 74, 1);
+  dessins.ballon(ctx, 108, 150, 1, '#ff4f93');
+  dessins.ballon(ctx, 660, 168, 1, '#25a9b8');
 }

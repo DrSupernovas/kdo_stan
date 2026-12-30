@@ -1,89 +1,388 @@
-const $ = (id) => document.getElementById(id);
+import { lireSecret } from './secret.js';
 
-/* ---------- le son ---------- */
-const pret = {}, son = { sorties: {}, muet: false, a: null, general: null };
-const NOMS = ['musique', 'anniversaire', 'note', 'ruban', 'tombe', 'dechire1', 'dechire2', 'dechire3', 'dechire4', 'froisse', 'couvercle', 'pose', 'lettre', 'deplie', 'ding'];
-for (const n of NOMS) son[n] = fetch(`sons/${n}.m4a`).then((r) => r.arrayBuffer()).catch(() => null);
+const trouver = (id) => document.getElementById(id);
+
+// le son
+const pret = {};
+
+const son = {
+  sorties: {},
+  muet: false,
+  a: null,
+  general: null,
+};
+
+const NOMS = [
+  'musique',
+  'anniversaire',
+  'note',
+  'ruban',
+  'tombe',
+  'dechire1',
+  'dechire2',
+  'dechire3',
+  'dechire4',
+  'froisse',
+  'couvercle',
+  'pose',
+  'deplie',
+  'ding',
+];
+
+for (const nom of NOMS) {
+  son[nom] = fetch(`sons/${nom}.m4a`)
+    .then((reponse) => reponse.arrayBuffer())
+    .catch(() => null);
+}
+
 function reveiller() {
-  if (!son.a) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; son.a = new A(); son.general = son.a.createGain(); son.general.gain.value = son.muet ? 0 : 1; son.general.connect(son.a.destination); }
-  if (son.a.state !== 'running') son.a.resume().catch(() => {});
+  if (!son.a) {
+    const Contexte = window.AudioContext || window.webkitAudioContext;
+    if (!Contexte) return;
+    son.a = new Contexte();
+    son.general = son.a.createGain();
+    son.general.gain.value = son.muet ? 0 : 1;
+    son.general.connect(son.a.destination);
+  }
+
+  if (son.a.state !== 'running') {
+    son.a.resume().catch(() => {});
+  }
 }
-function enBoucle(b, queue = 4.8) {
-  const n = b.length, q = Math.round(queue * b.sampleRate), P = n - q, c = son.a.createBuffer(b.numberOfChannels, n, b.sampleRate);
-  for (let v = 0; v < b.numberOfChannels; v++) { const x = b.getChannelData(v), y = c.getChannelData(v); y.set(x); for (let i = 0; i < q; i++) y[P + i] += x[i]; }
-  return [c, queue, b.duration];
+
+function enBoucle(tampon, queue = 4.8) {
+  const longueur = tampon.length;
+  const fondu = Math.round(queue * tampon.sampleRate);
+  const duree = longueur - fondu;
+  const boucle = son.a.createBuffer(tampon.numberOfChannels, longueur, tampon.sampleRate);
+
+  for (let v = 0; v < tampon.numberOfChannels; v++) {
+    const x = tampon.getChannelData(v);
+    const y = boucle.getChannelData(v);
+    y.set(x);
+    for (let i = 0; i < fondu; i++) {
+      y[duree + i] += x[i];
+    }
+  }
+
+  return [boucle, queue, tampon.duration];
 }
+
 async function jouer(nom, volume = 1, dans = 0, vitesse = 1) {
-  if (!son.a) return; const debut = son.a.currentTime + dans;
+  if (!son.a) return;
+  const debut = son.a.currentTime + dans;
+
   try {
-    const b = await (pret[nom] ??= son[nom].then((o) => o && son.a.decodeAudioData(o))); if (!b) return;
-    const s = son.a.createBufferSource(), g = son.a.createGain();
-    if (nom === 'musique') { [s.buffer, s.loopStart, s.loopEnd] = enBoucle(b); s.loop = true; } else s.buffer = b;
-    s.playbackRate.value = vitesse; g.gain.value = volume; s.connect(g).connect(son.general); s.start(Math.max(debut, son.a.currentTime)); son.sorties[nom] = { s, g, volume };
-  } catch (e) {}
-}
-function baisser(nom, duree) { const o = son.sorties[nom]; if (!o) return; const t = son.a.currentTime; o.g.gain.setValueAtTime(o.volume, t); o.g.gain.linearRampToValueAtTime(0, t + duree); o.s.stop(t + duree + .1); delete son.sorties[nom]; }
-$('son').onclick = () => { son.muet = !son.muet; $('son').classList.toggle('muet', son.muet); reveiller(); son.general?.gain.setTargetAtTime(son.muet ? 0 : 1, son.a.currentTime, .05); };
-for (const e of ['pointerdown', 'click']) addEventListener(e, reveiller, { once: false });
+    const tampon = await (pret[nom] ??= son[nom].then((octets) => octets && son.a.decodeAudioData(octets)));
+    if (!tampon) return;
+    const source = son.a.createBufferSource();
+    const gain = son.a.createGain();
 
-/* ---------- la carte Cultura : le devant et le dos ---------- */
-const POLICE = '"Trebuchet MS", Verdana, sans-serif';
-const fond = (x, l, h, a, b) => { const g = x.createLinearGradient(0, 0, l, h); g.addColorStop(0, a); g.addColorStop(1, b); x.fillStyle = g; x.fillRect(0, 0, l, h); };
-function recto(x, l, h) {
-  fond(x, l, h, '#e8200c', '#a80a24'); x.fillStyle = '#fff'; x.textBaseline = 'alphabetic';
-  x.font = `bold 190px ${POLICE}`; x.fillText('Cultura', 90, 270); x.font = `bold 74px ${POLICE}`; x.fillText('CARTE CADEAU', 96, 640); x.font = `66px ${POLICE}`; x.fillText('pour Stan', 96, 740);
-}
-function verso(x, l, h) {
-  fond(x, l, h, '#fff9ea', '#ffe9bd'); x.translate(l / 2, h / 2); x.rotate(-.05); const e = 1180 / dos.width; x.drawImage(dos, -590, -dos.height * e / 2, 1180, dos.height * e);
+    if (nom === 'musique') {
+      [source.buffer, source.loopStart, source.loopEnd] = enBoucle(tampon);
+      source.loop = true;
+    } else {
+      source.buffer = tampon;
+    }
+
+    source.playbackRate.value = vitesse;
+    gain.gain.value = volume;
+    source.connect(gain).connect(son.general);
+    source.start(Math.max(debut, son.a.currentTime));
+    son.sorties[nom] = {
+      s: source,
+      g: gain,
+      volume,
+    };
+  } catch (erreur) {}
 }
 
-/* ---------- le paquet 3D ---------- */
-let scene = null, dos, table = {};
-const charger = (n) => new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = `mots/${n}`; });
-/* l'ampoule : un indice de plus à chaque appui, sur un bout de papier */
-let indices = {}; const vus = {};
-const COUPS = ['circuit', 'boutons', 'image', 'blocs', 'tubes', 'anneaux']; // leur dernier indice entoure le prochain coup
-function cacher() { $('papier').classList.remove('la'); }
+function baisser(nom, duree) {
+  const sortie = son.sorties[nom];
+  if (!sortie) return;
+  const t = son.a.currentTime;
+  sortie.g.gain.setValueAtTime(sortie.volume, t);
+  sortie.g.gain.linearRampToValueAtTime(0, t + duree);
+  sortie.s.stop(t + duree + 0.1);
+  delete son.sorties[nom];
+}
+
+trouver('son').onclick = () => {
+  son.muet = !son.muet;
+  trouver('son').classList.toggle('muet', son.muet);
+  reveiller();
+  son.general?.gain.setTargetAtTime(son.muet ? 0 : 1, son.a.currentTime, 0.05);
+};
+
+for (const evenement of ['pointerdown', 'click']) {
+  addEventListener(evenement, reveiller, {
+    once: false,
+  });
+}
+
+// le paquet 3D
+let scene = null;
+let table = {};
+
+const charger = (nom) =>
+  new Promise((reussi, rate) => {
+    const i = new Image();
+    i.onload = () => reussi(i);
+    i.onerror = rate;
+    i.src = `mots/${nom}`;
+  });
+
+// un indice de plus à chaque clic
+let indices = {};
+const vus = {};
+
+// le dernier indice montre directement le coup
+const COUPS = ['circuit', 'boutons', 'image', 'blocs', 'tubes', 'anneaux'];
+function cacher() {
+  trouver('papier').classList.remove('la');
+}
+
 function indice() {
-  const c = scene?.indice, l = indices[c]; if (!l) return; const p = $('papier'); if (p.classList.contains('la') && p.dataset.c === c && l.length === 1) { cacher(); return; }
-  const n = p.classList.contains('la') || !(c in vus) ? (vus[c] = COUPS.includes(c) ? Math.min((vus[c] ?? -1) + 1, l.length - 1) : ((vus[c] ?? -1) + 1) % l.length) : vus[c]; p.dataset.c = c; p.classList.remove('la'); void p.offsetWidth;
-  const i = new Image(); i.src = `mots/i_${c}_${n}.png`; i.alt = l[n]; const t = document.createElement('span'); for (let k = 0; k < l.length; k++) { const b = document.createElement('i'); if (k <= n) b.className = 'vu'; t.append(b); } p.replaceChildren(i, l.length > 1 ? t : ''); p.classList.add('la'); jouer('froisse', .2, 0, 1.6); scene.cacherCoup(); if (COUPS.includes(c) && n === l.length - 1) scene.montrer();
-}
-$('ampoule').onclick = indice; $('zone').addEventListener('pointerdown', cacher); $('papier').onclick = cacher;
-function consigne(t) { const c = $('consigne'), m = table[t]; c.replaceChildren(); if (!t) return; if (!m) { c.textContent = t; return; } const i = new Image(); i.src = `mots/${m[0]}`; i.alt = t; if (m[1] > 1) i.className = 'deux'; c.append(i); }
-/* la partie est gardée dans ce navigateur : on peut fermer la page et revenir */
-const CLE = 'kdo_stan'; let garde = null, stop = false;
-const relire = () => { try { const s = JSON.parse(localStorage.getItem(CLE)); return s?.v === 1 ? s : null; } catch { return null; } }, effacer = () => { stop = true; try { localStorage.removeItem(CLE); } catch {} location.reload(); };
-function garder() { if (stop || !scene) return; const e = scene.etat; $('refaire').hidden = !e; if (!e) return; const s = JSON.stringify({ v: 1, e, vus }); if (s !== garde) try { localStorage.setItem(CLE, garde = s); } catch {} }
-let sur = 0; $('refaire').onclick = () => { if (sur) return effacer(); cacher(); consigne('Tout recommencer ? Touche encore la flèche'); sur = setTimeout(() => { sur = 0; scene.redire(); }, 4500); };
-async function lancerCadeau() {
-  [table, indices] = await Promise.all(['mots.json', 'indices.json'].map(async (f) => (await fetch(f)).json())); const mots = await Promise.all(['etiquette.png', 'etiquette2.png', 'dos.png'].map(charger)); dos = mots[2]; for (const [n] of Object.values(table)) charger(n).catch(() => {});
-  try { scene = await (await import('./scene3d.js')).creerScene($('scene'), mots); }
-  catch (e) { console.error(e); $('consigne').textContent = 'Le paquet ne peut pas s\'ouvrir sur cet appareil.'; return; }
-  document.body.classList.add('pret');
-  let musique = false; const avant = relire(); Object.assign(vus, avant?.vus);
-  try { scene.jouer({
-    reprise: avant?.e,
-    zone: $('zone'),
-    consigne,
-    carte: { recto, verso },
-    fini: () => { setTimeout(finir, 600); },
-    son: (n, v, vitesse = 1, dans = 0) => { reveiller(); jouer(n, v, dans, vitesse); if (!musique) { musique = true; jouer('musique', .32, 1); } },
-  }); } catch (e) { console.error(e); if (avant) return effacer(); throw e; } // une sauvegarde abîmée ne doit jamais bloquer le cadeau
-  garder(); setInterval(garder, 700); addEventListener('pagehide', garder); document.addEventListener('visibilitychange', garder);
-}
-function finir() { cacher(); $('ampoule').hidden = true; baisser('musique', .5); jouer('anniversaire', .7, .5); consigne(''); confetti(); }
+  const cle = scene?.indice;
+  const liste = indices[cle];
+  if (!liste) return;
+  const papier = trouver('papier');
+  if (papier.classList.contains('la') && papier.dataset.c === cle && liste.length === 1) {
+    cacher();
+    return;
+  }
 
-/* ---------- confettis ---------- */
+  const numero =
+    papier.classList.contains('la') || !(cle in vus)
+      ? (vus[cle] = COUPS.includes(cle)
+          ? Math.min((vus[cle] ?? -1) + 1, liste.length - 1)
+          : ((vus[cle] ?? -1) + 1) % liste.length)
+      : vus[cle];
+
+  papier.dataset.c = cle;
+  papier.classList.remove('la');
+  void papier.offsetWidth;
+  const i = new Image();
+  i.src = `mots/i_${cle}_${numero}.png`;
+  i.alt = liste[numero];
+  const t = document.createElement('span');
+
+  for (let k = 0; k < liste.length; k++) {
+    const barre = document.createElement('i');
+    if (k <= numero) {
+      barre.className = 'vu';
+    }
+    t.append(barre);
+  }
+
+  papier.replaceChildren(i, liste.length > 1 ? t : '');
+  papier.classList.add('la');
+  jouer('froisse', 0.2, 0, 1.6);
+  scene.cacherCoup();
+  if (COUPS.includes(cle) && numero === liste.length - 1) {
+    scene.montrer();
+  }
+}
+
+trouver('ampoule').onclick = indice;
+trouver('zone').addEventListener('pointerdown', cacher);
+trouver('papier').onclick = cacher;
+
+function consigne(t) {
+  const zone = trouver('consigne');
+  const phrase = table[t];
+  zone.replaceChildren();
+  if (!t) return;
+  if (!phrase) {
+    zone.textContent = t;
+    return;
+  }
+  const i = new Image();
+  i.src = `mots/${phrase[0]}`;
+  i.alt = t;
+  if (phrase[1] > 1) {
+    i.className = 'deux';
+  }
+  zone.append(i);
+}
+
+// sauvegarde dans le navigateur
+const CLE = 'kdo_stan';
+let garde = null;
+let stop = false;
+
+const relire = () => {
+  try {
+    const sauvegarde = JSON.parse(localStorage.getItem(CLE));
+    return sauvegarde?.v === 1 ? sauvegarde : null;
+  } catch {
+    return null;
+  }
+};
+
+const effacer = () => {
+  stop = true;
+  try {
+    localStorage.removeItem(CLE);
+  } catch {}
+  location.reload();
+};
+
+function garder() {
+  if (stop || !scene) return;
+  const etat = scene.etat;
+  trouver('refaire').hidden = !etat;
+  if (!etat) return;
+  const texte = JSON.stringify({
+    v: 1,
+    e: etat,
+    vus,
+  });
+  if (texte !== garde) {
+    try {
+      localStorage.setItem(CLE, (garde = texte));
+    } catch {}
+  }
+}
+
+let sur = 0;
+
+trouver('refaire').onclick = () => {
+  if (sur) return effacer();
+  cacher();
+  consigne('Tout recommencer ? Touche encore la flèche');
+  sur = setTimeout(() => {
+    sur = 0;
+    scene.redire();
+  }, 4500);
+};
+
+async function lancerCadeau() {
+  [table, indices] = await Promise.all(
+    ['mots.json', 'indices.json'].map(async (fichier) => (await fetch(fichier)).json()),
+  );
+  const mots = await Promise.all(['etiquette.png', 'etiquette2.png'].map(charger));
+  const [dos, cultura, cadeau, stan] = await Promise.all(
+    ['dos.png', 'carte_cultura.png', 'carte_cadeau.png', 'carte_stan.png'].map(charger),
+  );
+  const secret = await lireSecret();
+  for (const [nom] of Object.values(table)) {
+    charger(nom).catch(() => {});
+  }
+
+  try {
+    scene = await (await import('./scene3d.js')).creerScene(trouver('scene'), mots);
+    sessionStorage.removeItem('relance');
+  } catch (erreur) {
+    console.error(erreur);
+    // souvent c'est juste internet qui a coupé : on recharge une fois
+    if (!sessionStorage.getItem('relance')) {
+      sessionStorage.setItem('relance', '1');
+      location.reload();
+      return;
+    }
+    trouver('consigne').textContent = "Le paquet ne peut pas s'ouvrir sur cet appareil.";
+    return;
+  }
+
+  document.body.classList.add('pret');
+  let musique = false;
+  const avant = relire();
+  Object.assign(vus, avant?.vus);
+
+  try {
+    scene.jouer({
+      reprise: avant?.e,
+      zone: trouver('zone'),
+      consigne,
+      carte: {
+        mots: { dos, cultura, cadeau, stan },
+        secret,
+      },
+      carteTournee: (auDos) => {
+        if (!auDos) return consigne('');
+        consigne(secret ? 'Prends-la en photo !' : 'Il manque la fin du lien, redemande-le');
+      },
+      fini: () => {
+        setTimeout(finir, 600);
+      },
+      son: (nom, v, vitesse = 1, dans = 0) => {
+        reveiller();
+        jouer(nom, v, dans, vitesse);
+        if (!musique) {
+          musique = true;
+          jouer('musique', 0.32, 1);
+        }
+      },
+    });
+  } catch (erreur) {
+    console.error(erreur);
+    if (avant) return effacer();
+    throw erreur;
+  } // sauvegarde cassée = on repart de zéro
+
+  garder();
+  setInterval(garder, 700);
+  addEventListener('pagehide', garder);
+  document.addEventListener('visibilitychange', garder);
+}
+
+function finir() {
+  cacher();
+  trouver('ampoule').hidden = true;
+  baisser('musique', 0.5);
+  jouer('anniversaire', 0.7, 0.5);
+  consigne('Retourne la carte');
+  confetti();
+}
+
+// confettis
 function confetti() {
-  const cv = $('cf'); cv.hidden = false; const x = cv.getContext('2d'); cv.width = innerWidth; cv.height = innerHeight;
-  const cols = ['#ffd86b', '#4dd6c4', '#ff5fa2', '#7a5cff', '#67e6a6', '#ff7a1a'], ps = [];
-  for (let i = 0; i < 180; i++) ps.push({ x: Math.random() * cv.width, y: -20 - Math.random() * cv.height, s: 4 + Math.random() * 7, c: cols[i % cols.length], v: 2 + Math.random() * 4, a: Math.random() * 6, r: (Math.random() - .5) * .3 });
-  const t0 = Date.now();
+  const toile = trouver('cf');
+  toile.hidden = false;
+  const ctx = toile.getContext('2d');
+  toile.width = innerWidth;
+  toile.height = innerHeight;
+  const cols = ['#ffd86b', '#4dd6c4', '#ff5fa2', '#7a5cff', '#67e6a6', '#ff7a1a'];
+  const papiers = [];
+
+  for (let i = 0; i < 180; i++) {
+    papiers.push({
+      x: Math.random() * toile.width,
+      y: -20 - Math.random() * toile.height,
+      s: 4 + Math.random() * 7,
+      c: cols[i % cols.length],
+      v: 2 + Math.random() * 4,
+      a: Math.random() * 6,
+      r: (Math.random() - 0.5) * 0.3,
+    });
+  }
+
+  const depart = Date.now();
+
   (function loop() {
-    x.clearRect(0, 0, cv.width, cv.height);
-    for (const p of ps) { p.y += p.v; p.a += p.r; p.x += Math.sin(p.a) * 1.2; if (p.y > cv.height + 20) p.y = -20; x.save(); x.translate(p.x, p.y); x.rotate(p.a); x.fillStyle = p.c; x.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 1.6); x.restore(); }
-    if (Date.now() - t0 < 10000) requestAnimationFrame(loop); else cv.hidden = true;
+    ctx.clearRect(0, 0, toile.width, toile.height);
+
+    for (const papier of papiers) {
+      papier.y += papier.v;
+      papier.a += papier.r;
+      papier.x += Math.sin(papier.a) * 1.2;
+      if (papier.y > toile.height + 20) {
+        papier.y = -20;
+      }
+      ctx.save();
+      ctx.translate(papier.x, papier.y);
+      ctx.rotate(papier.a);
+      ctx.fillStyle = papier.c;
+      ctx.fillRect(-papier.s / 2, -papier.s / 2, papier.s, papier.s * 1.6);
+      ctx.restore();
+    }
+
+    if (Date.now() - depart < 10000) {
+      requestAnimationFrame(loop);
+    } else {
+      toile.hidden = true;
+    }
   })();
 }
 
