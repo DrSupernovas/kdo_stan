@@ -137,7 +137,18 @@ let indices = {};
 const vus = {};
 
 // le dernier indice montre directement le coup
-const COUPS = ['circuit', 'boutons', 'image', 'blocs', 'tubes', 'anneaux'];
+const COUPS = [
+  'circuit',
+  'boutons',
+  'image',
+  'blocs',
+  'balance',
+  'ficelles',
+  'tubes',
+  'chapeaux',
+  'paires',
+  'anneaux',
+];
 function cacher() {
   trouver('papier').classList.remove('la');
 }

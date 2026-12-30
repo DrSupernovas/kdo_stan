@@ -293,8 +293,6 @@ export function cacherCoup() {
 export function montrerCoup(enigmes, cle) {
   // vrai si un coup a été montré
   cacherCoup();
-  if (!COUPS[cle]) return false;
-
   const panneau = enigmes.panneaux.find((panneau2) =>
     enigmes.n
       ? panneau2.essai.type === cle
@@ -306,7 +304,8 @@ export function montrerCoup(enigmes, cle) {
         }[cle],
   );
 
-  const coup = panneau && !panneau.fait && COUPS[cle](panneau.essai, enigmes);
+  if (!panneau || panneau.fait) return false;
+  const coup = panneau.essai.coup ? panneau.essai.coup() : COUPS[cle]?.(panneau.essai, enigmes);
   if (!coup) return false;
   rond = anneau(coup.t);
   const debut = coup.m ? coup.m.position.clone() : new T.Vector3(coup.x, coup.y, 0);

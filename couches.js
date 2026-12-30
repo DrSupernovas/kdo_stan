@@ -1,8 +1,9 @@
-// énigmes du 2e et du 3e paquet, deux par paquet
+// énigmes du 2e et du 3e paquet, une par côté
 import * as T from './lib/three.module.js';
 import { creerTrappe } from './trappe.js';
 import { creerAtelier } from './atelier.js';
 import { creerMecanique } from './mecanique.js';
+import { balance, chapeaux, ficelles, paires } from './cotes.js';
 
 const TOUR = Math.PI * 2;
 const QUART = Math.PI / 2;
@@ -24,10 +25,10 @@ export function creerCouche({ paquet, S: TAILLE, aniso, son, consigne, n: numero
     son,
   });
 
-  const relier = (bas, dents, signe) =>
+  const relier = (de, vers, bas, dents, signe) =>
     mecanique.lier({
-      de: 2,
-      vers: 0,
+      de,
+      vers,
       signe,
       x: 1,
       bas,
@@ -82,19 +83,19 @@ export function creerCouche({ paquet, S: TAILLE, aniso, son, consigne, n: numero
       const suivant = panneaux.find((autre) => !autre.ouvert);
 
       if (suivant) {
-        lui.suite({
-          ouvrir(autre) {
-            suivant.ouvert = true;
-            suivant.volet.ouvrir(autre);
-            dire();
-          },
+        // ses roues tournent, et ouvrent la trappe d'un autre côté
+        lui.lien.lancer(0.1, 4.5, () => {
+          son('couvercle', 0.4, 1.7);
+          suivant.ouvert = true;
+          suivant.volet.ouvrir(0.01);
+          dire();
         });
       } else {
-        finDans = lui.suite();
+        finDans = Math.max(...panneaux.map((autre) => autre.devisser?.() ?? 0));
       }
 
       dire();
-    }; // l'énigme finie lance le mécanisme de la suivante
+    };
 
     lui.fermer = () => {
       lui.ouvert = false;
@@ -173,9 +174,27 @@ export function creerCouche({ paquet, S: TAILLE, aniso, son, consigne, n: numero
           }
         }
       };
-    } // les 4 vis du dernier panneau
+    } // les 4 vis des panneaux à trappe
 
     panneaux.push(lui);
+    return lui;
+  }
+
+  // un côté fermé, qu'une autre énigme doit ouvrir
+  function panneauFerme(k, phrase) {
+    const lui = panneau(
+      k,
+      () => (!lui.ouvert ? "C'est bien fermé…" : lui.fait ? '' : phrase),
+      undefined,
+      true,
+    );
+    return lui;
+  }
+
+  function ajouterCote(k, phrase, enigme) {
+    const lui = panneauFerme(k, phrase);
+    enigme(lui, { atelier, geste, son });
+    lui.fermer();
     return lui;
   }
 
@@ -414,12 +433,7 @@ export function creerCouche({ paquet, S: TAILLE, aniso, son, consigne, n: numero
       }
     };
 
-    const lien = relier(1.235, [20, 14], 'trefle');
-    premier.suite = (v) =>
-      lien.lancer(0.1, 4.5, () => {
-        son('couvercle', 0.4, 1.7);
-        v.ouvrir(0.01);
-      }); // la pièce fait tourner la première roue
+    premier.lien = relier(2, 1, 1.235, [20, 14], 'trefle'); // la pièce fait tourner la première roue
     premier.etat = () => blocs.map((element) => element.p);
 
     premier.remet = (places, fait) => {
@@ -428,7 +442,6 @@ export function creerCouche({ paquet, S: TAILLE, aniso, son, consigne, n: numero
       });
       if (fait) {
         blocs[0].sort = 9;
-        lien.fini();
       }
     };
 
@@ -439,13 +452,12 @@ export function creerCouche({ paquet, S: TAILLE, aniso, son, consigne, n: numero
       caler,
     };
 
+    // les côtés
+    ajouterCote(1, 'Équilibre la balance', balance).lien = relier(1, 3, 0.55, [14, 20, 16], 'lune');
+    ajouterCote(3, 'Démêle les ficelles', ficelles).lien = relier(3, 0, 0.9, [18, 12, 16], 'eclair');
+
     // devant : ranger les billes par couleur
-    const second = panneau(
-      0,
-      () => (!second.ouvert ? "C'est bien fermé…" : second.fait ? '' : 'Une seule couleur par tube'),
-      undefined,
-      true,
-    );
+    const second = panneauFerme(0, 'Une seule couleur par tube');
 
     const REMPLISSAGE = [[1, 2, 1, 0], [3, 2, 3, 0], [2, 3, 2, 1], [0, 1, 0, 3], [], []];
     const TEINTES = ['#f0322c', '#ffbe1a', '#13a890', '#ff5fae'];
@@ -647,7 +659,6 @@ export function creerCouche({ paquet, S: TAILLE, aniso, son, consigne, n: numero
       }
     };
 
-    second.suite = () => second.devisser();
     second.bon = () =>
       tubes.every(
         (tube) => !tube.length || (tube.length === 4 && tube.every((bille) => bille.t === tube[0].t)),
@@ -777,20 +788,12 @@ export function creerCouche({ paquet, S: TAILLE, aniso, son, consigne, n: numero
       });
     };
 
-    const lien = relier(0.55, [16, 22, 16, 14], 'losange');
-    premier.suite = (v) =>
-      lien.lancer(0.1, 4.5, () => {
-        son('couvercle', 0.4, 1.7);
-        v.ouvrir(0.01);
-      });
+    premier.lien = relier(2, 3, 0.55, [16, 22, 16, 14], 'losange');
     premier.bon = () => position >= AIR.length;
     premier.etat = () => position;
 
-    premier.remet = (notes, fait) => {
+    premier.remet = (notes) => {
       position = notes;
-      if (fait) {
-        lien.fini();
-      }
     };
 
     premier.essai = {
@@ -799,13 +802,12 @@ export function creerCouche({ paquet, S: TAILLE, aniso, son, consigne, n: numero
       AIR,
     };
 
+    // les côtés
+    ajouterCote(3, 'Échange les rouges et les jaunes', chapeaux).lien = relier(3, 1, 1.0, [22, 16], 'lune');
+    ajouterCote(1, 'Retrouve les paires', paires).lien = relier(1, 0, 0.7, [14, 14, 20], 'trefle');
+
     // devant : les trois anneaux
-    const second = panneau(
-      0,
-      () => (!second.ouvert ? "C'est bien fermé…" : second.fait ? '' : "Remets sa tête à l'endroit"),
-      undefined,
-      true,
-    );
+    const second = panneauFerme(0, "Remets sa tête à l'endroit");
 
     const LIENS = [
       [1, 1, 0],
@@ -1064,7 +1066,6 @@ export function creerCouche({ paquet, S: TAILLE, aniso, son, consigne, n: numero
       }
     };
 
-    second.suite = () => second.devisser();
     second.bon = () => anneaux.every((anneau) => anneau.q % 8 === 0);
     second.etat = () => anneaux.map((element) => ((element.q % 8) + 8) % 8);
     second.remet = (valeurs) =>
@@ -1111,15 +1112,7 @@ export function creerCouche({ paquet, S: TAILLE, aniso, son, consigne, n: numero
     const panneau2 = panneaux.find((autre) => autre.k === ((-cote % 4) + 4) % 4);
     const reste = panneaux.find((autre) => !autre.fait);
 
-    consigne(
-      panneau2 && !panneau2.fait
-        ? panneau2.aide()
-        : panneau2 && reste
-          ? !reste.ouvert
-            ? ''
-            : "Clac ! Quelque chose s'est ouvert…"
-          : 'Rien ici… continue de tourner',
-    );
+    consigne(!panneau2.fait ? panneau2.aide() : reste?.ouvert ? "Clac ! Quelque chose s'est ouvert…" : '');
   }
 
   const fait = (lui) => lui.fait || !!lui.bon?.();
@@ -1153,25 +1146,18 @@ export function creerCouche({ paquet, S: TAILLE, aniso, son, consigne, n: numero
         const [jeu, fini] = sauvegarde.p[i];
         lui.fait = !!fini;
         lui.remet(jeu, lui.fait);
+        if (i && panneaux[i - 1].fait) {
+          panneaux[i - 1].lien.fini();
+          lui.ouvert = true;
+          lui.volet.ouverte();
+        }
       });
-      if (panneaux[0].fait) {
-        panneaux[1].ouvert = true;
-        panneaux[1].volet.ouverte();
-      }
     },
     get cle() {
       const courant = panneaux.find((autre) => autre.k === ((-cote % 4) + 4) % 4);
       const reste = panneaux.some((signature) => !signature.fait);
 
-      return !reste
-        ? 'papier'
-        : !courant
-          ? 'vide'
-          : courant.fait
-            ? 'signe'
-            : courant.ouvert
-              ? courant.essai.type
-              : 'trappe';
+      return !reste ? 'papier' : courant.fait ? 'signe' : courant.ouvert ? courant.essai.type : 'trappe';
     },
     n: numero,
     panneaux,
