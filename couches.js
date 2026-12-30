@@ -802,12 +802,8 @@ export function creerCouche({ paquet, S: TAILLE, aniso, son, consigne, n: numero
       AIR,
     };
 
-    // les côtés
-    ajouterCote(3, 'Échange les rouges et les jaunes', chapeaux).lien = relier(3, 1, 1.0, [22, 16], 'lune');
-    ajouterCote(1, 'Retrouve les paires', paires).lien = relier(1, 0, 0.7, [14, 14, 20], 'trefle');
-
-    // devant : les trois anneaux
-    const second = panneauFerme(0, "Remets sa tête à l'endroit");
+    // à gauche : les trois anneaux
+    const second = panneauFerme(3, "Remets sa tête à l'endroit");
 
     const LIENS = [
       [1, 1, 0],
@@ -1081,6 +1077,11 @@ export function creerCouche({ paquet, S: TAILLE, aniso, son, consigne, n: numero
     };
 
     second.fermer();
+    second.lien = relier(3, 1, 1.0, [22, 16], 'lune');
+
+    // les deux derniers
+    ajouterCote(1, 'Retrouve les paires', paires).lien = relier(1, 0, 0.7, [14, 14, 20], 'trefle');
+    ajouterCote(0, 'Remets chaque chapeau sur sa couleur', chapeaux);
   }
 
   for (const lui of panneaux) {

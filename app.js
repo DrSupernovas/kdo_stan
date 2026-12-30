@@ -225,7 +225,9 @@ let stop = false;
 const relire = () => {
   try {
     const sauvegarde = JSON.parse(localStorage.getItem(CLE));
-    return sauvegarde?.v === 1 ? sauvegarde : null;
+    // le 3e paquet a changé d'ordre après la version 1
+    const bonne = sauvegarde?.v === 2 || (sauvegarde?.v === 1 && sauvegarde.e.n < 2);
+    return bonne ? sauvegarde : null;
   } catch {
     return null;
   }
@@ -245,7 +247,7 @@ function garder() {
   trouver('refaire').hidden = !etat;
   if (!etat) return;
   const texte = JSON.stringify({
-    v: 1,
+    v: 2,
     e: etat,
     vus,
   });

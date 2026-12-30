@@ -349,30 +349,31 @@ export function ficelles(lui, { atelier, son }) {
   };
 }
 
-// les chapeaux : les rouges à droite, les jaunes à gauche, en sautant par-dessus un voisin
+// les chapeaux : chacun sur sa couleur, en sautant par-dessus un voisin (31 coups au mieux)
 export function chapeaux(lui, { atelier, geste, son }) {
-  const BUT = '222.111';
+  const BUT = '1112.2333';
+  const COULEURS = { 1: '#f0322c', 2: '#ffc928', 3: '#1f9fb0', '.': '#fff3dc' };
   const { laiton, laque, noyer, pave, image, lueur } = atelier;
-  let rang = [...'111.222'];
+  let rang = [...'3332.2111'];
   tapisser(lui, atelier, ['#dff5ee', '#8fd3c4', 'rgba(255,255,255,.3)']);
 
-  const placeX = (i) => (i - 3) * 0.17;
-  const placeY = (i) => -0.33 + 0.036 * (i - 3) ** 2;
+  const placeX = (i) => (i - 4) * 0.131;
+  const placeY = (i) => -0.33 + 0.02 * (i - 4) ** 2;
 
   // chaque socle a la couleur du chapeau qu'il attend
-  for (let i = 0; i < 7; i++) {
-    const couleur = i === 3 ? '#fff3dc' : i < 3 ? '#ffc928' : '#f0322c';
+  for (let i = 0; i < BUT.length; i++) {
+    const couleur = COULEURS[BUT[i]];
     const bas = placeY(i);
     ajouter(
       lui.g,
       atelier,
-      pave(0.15, 0.55 + bas, 0.13, 0.015, 0.006),
+      pave(0.116, 0.55 + bas, 0.13, 0.015, 0.006),
       noyer,
       placeX(i),
       (bas - 0.55) / 2,
       0.02,
     );
-    ajouter(lui.g, atelier, pave(0.158, 0.03, 0.15, 0.012, 0.005), laiton, placeX(i), bas - 0.005, 0.02);
+    ajouter(lui.g, atelier, pave(0.123, 0.03, 0.15, 0.012, 0.005), laiton, placeX(i), bas - 0.005, 0.02);
     const pastille = ajouter(
       lui.g,
       atelier,
@@ -400,7 +401,11 @@ export function chapeaux(lui, { atelier, geste, son }) {
         }
       }),
     });
-  const tissus = { 1: rayures('#e8232c', '#ffe9c4'), 2: rayures('#ffc21f', '#f0641f') };
+  const tissus = {
+    1: rayures('#e8232c', '#ffe9c4'),
+    2: rayures('#ffc21f', '#f0641f'),
+    3: rayures('#1f9fb0', '#d9fbff'),
+  };
   const halo = lueur('#ffe9a0', 0.9);
   halo.position.set(0, 0.1, 0.03);
   lui.g.add(halo);
@@ -411,6 +416,7 @@ export function chapeaux(lui, { atelier, geste, son }) {
     const bord = ajouter(g, atelier, new T.TorusGeometry(0.066, 0.011, 12, 36), laque('#fff3dc'), 0, 0.016);
     bord.rotation.x = QUART;
     ajouter(g, atelier, new T.SphereGeometry(0.026, 20, 14), laque('#fff3dc'), 0, 0.262);
+    g.scale.setScalar(0.86);
     lui.g.add(g);
     const objet = { g, sorte, i, vol: 1, depart: i, refus: 9 };
     geste(g, () => sauter(objet));
@@ -485,7 +491,7 @@ export function chapeaux(lui, { atelier, geste, son }) {
       if (etape === ici) break;
       const vide = etape.indexOf('.');
       for (const i of [vide - 2, vide - 1, vide + 1, vide + 2]) {
-        if (i < 0 || i > 6) continue;
+        if (i < 0 || i >= BUT.length) continue;
         const cases = [...etape];
         [cases[vide], cases[i]] = [cases[i], '.'];
         if (!suite.has(cases.join(''))) {
@@ -505,7 +511,7 @@ export function chapeaux(lui, { atelier, geste, son }) {
       return {
         x: placeX(i),
         y: placeY(i) + 0.13,
-        t: 0.27,
+        t: 0.22,
         z: 0.27,
         vers: (v) => v.set(placeX(vide), placeY(vide) + 0.13, v.z),
       };

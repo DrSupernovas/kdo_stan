@@ -1115,7 +1115,6 @@ export function creerEnigmes({ paquet, S: TAILLE, HT: HAUT, aniso, son, consigne
       };
 
       if (i === 8) {
-        carre.visible = false;
         puzzle.dernier = piece;
       }
       pieces.push(piece);
@@ -1126,7 +1125,7 @@ export function creerEnigmes({ paquet, S: TAILLE, HT: HAUT, aniso, son, consigne
           puzzle.dernier.n = trou;
           son('froisse', 0.12, 2.2);
           if (pieces.every((quart) => quart.n === quart.i)) {
-            puzzle.dernier.m.visible = true;
+            envoler();
             puzzle.gagne();
           }
         }
@@ -1205,7 +1204,8 @@ export function creerEnigmes({ paquet, S: TAILLE, HT: HAUT, aniso, son, consigne
       });
       trou = puzzle.dernier.n;
       if (fait) {
-        puzzle.dernier.m.visible = true;
+        envoler();
+        vol = 1;
         lien.fini();
       }
     };
@@ -1220,8 +1220,42 @@ export function creerEnigmes({ paquet, S: TAILLE, HT: HAUT, aniso, son, consigne
       son,
     });
 
+    // le dernier morceau attend sur la trappe, puis s'envole dans le trou
+    const dernier = puzzle.dernier.m;
+    trappe.axe.add(dernier);
+    dernier.position.set(0.36, 0.23, -0.0225);
+    dernier.rotation.set(Math.PI, 0, 0.12);
+    const arrivee = new T.Vector3(...place(8), 0.024);
+    const droit = new T.Quaternion();
+    let depart = null;
+    let penche = null;
+    let vol = -1;
+
+    function envoler() {
+      puzzle.g.attach(dernier);
+      depart = dernier.position.clone();
+      penche = dernier.quaternion.clone();
+      vol = 0;
+    }
+
+    function voler(dt) {
+      const avant = vol;
+      vol = Math.min(1, vol + dt / 1.1);
+      const k = doux(vol);
+      dernier.position.lerpVectors(depart, arrivee, k);
+      dernier.position.z += 0.3 * Math.sin(Math.PI * k); // il passe devant le cadre
+      dernier.quaternion.slerpQuaternions(penche, droit, doux(borne(vol * 1.25)));
+      if (avant < 1 && vol === 1) {
+        son('pose', 0.55, 1.4);
+      }
+    }
+
     puzzle.image = (dt) => {
+      if (vol >= 0) {
+        voler(dt);
+      }
       for (const piece of pieces) {
+        if (piece === puzzle.dernier) continue;
         const [cibleX, cibleY] = place(piece.n);
         const v = Math.min(1, dt * 16);
         piece.x += (cibleX - piece.x) * v;

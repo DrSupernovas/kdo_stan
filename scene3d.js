@@ -369,12 +369,18 @@ export async function creerScene(canvas, mots) {
             creux += Math.abs(x * pointA + niveau * pointB - largeurCreux) * poids * (i % 2 ? 1 : -1);
           });
 
-          positions.setZ(
-            k,
-            creux * 0.8 +
-              entre(-0.012, 0.012) +
-              (0.2 * Math.max(Math.abs(x), Math.abs(niveau)) ** 5) / demi ** 5,
-          );
+          // le bord touche les parois et descend jusqu'au fond : rien à voir dessous
+          const bord = Math.max(Math.abs(x), Math.abs(niveau)) / demi;
+          const colle = (v) => (Math.abs(v) > demi - 0.001 ? (Math.sign(v) * (COTE - 0.06)) / 2 : v);
+          const calme = 1 - bord ** 4;
+          if (bord > 0.999) {
+            positions.setXYZ(k, colle(x), colle(niveau), 0.42 - HAUTEUR + 0.02);
+          } else {
+            const reste = demi - (2 * demi) / nombre;
+            const large = (v) => (Math.abs(v) > reste - 0.001 ? Math.sign(v) * (demi - 0.004) : v);
+            const pli = Math.max(-0.12, Math.min(0.13, creux * 0.5)) * calme + entre(-0.012, 0.012);
+            positions.setXYZ(k, large(x), large(niveau), pli);
+          }
         }
 
         const plat = papierSoie.toNonIndexed();
@@ -431,16 +437,18 @@ export async function creerScene(canvas, mots) {
 
     {
       const forme = new T.Shape();
-      forme.moveTo(0, -0.3);
-      forme.bezierCurveTo(-0.62, 0.1, -0.3, 0.48, 0, 0.17);
-      forme.bezierCurveTo(0.3, 0.48, 0.62, 0.1, 0, -0.3);
-      const coeur = new T.Mesh(new T.ShapeGeometry(forme, 24), dore);
-      coeur.receiveShadow = true;
-      coeur.rotation.set(-Math.PI / 2, 0, 0.56);
-      coeur.scale.setScalar(0.9);
-      coeur.position.set(0, hauteurLevre + 0.003, 0);
-      couvercle.add(coeur);
-    } // un cœur doré imprimé
+      for (let i = 0; i < 10; i++) {
+        const angle = Math.PI / 2 + (i * Math.PI) / 5;
+        const rayon = i % 2 ? 0.17 : 0.37;
+        forme[i ? 'lineTo' : 'moveTo'](Math.cos(angle) * rayon, Math.sin(angle) * rayon);
+      }
+      forme.closePath();
+      const etoile = new T.Mesh(new T.ShapeGeometry(forme), dore);
+      etoile.receiveShadow = true;
+      etoile.rotation.set(-Math.PI / 2, 0, 0.56);
+      etoile.position.set(0, hauteurLevre + 0.003, 0);
+      couvercle.add(etoile);
+    } // une étoile dorée imprimée
 
     const papier = papiers[numero];
     papier.bumpMap = null;

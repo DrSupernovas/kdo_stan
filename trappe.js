@@ -69,6 +69,7 @@ export function creerTrappe({ parent, z, sol, laiton, image, poser, son }) {
   let pose = false;
 
   return {
+    axe,
     ouverte() {
       reste = 0;
       pose = true;
