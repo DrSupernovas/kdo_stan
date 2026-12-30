@@ -10,8 +10,9 @@ button{border:0;background:none;padding:0;cursor:pointer}
 #consigne{position:fixed;left:0;right:0;bottom:2.5vh;margin:0;text-align:center;pointer-events:none;color:#3a1c00}
 #consigne img{height:clamp(26px,4.4vh,40px);max-width:92vw;object-fit:contain;vertical-align:bottom;filter:drop-shadow(0 0 2px #ffdc96) drop-shadow(0 0 5px #ffdc96)}
 #consigne img.deux{height:clamp(54px,8.6vh,80px)}
-#son{position:fixed;top:12px;right:12px;width:40px;height:40px;padding:7px;opacity:.9}
-#son svg{width:100%;fill:none;stroke:#3a1c00;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#son,#refaire{position:fixed;top:12px;right:12px;width:40px;height:40px;padding:7px;opacity:.9}
+#refaire{right:58px}
+#son svg,#refaire svg{width:100%;fill:none;stroke:#3a1c00;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #son .croix,#son.muet .onde{display:none}#son.muet .croix{display:inline}
 #cf{position:fixed;inset:0;pointer-events:none}
 #ampoule{position:fixed;right:16px;bottom:14px;height:58px;padding:5px 18px 5px 9px;display:flex;align-items:center;gap:7px;background:#fff8e3;border:3px solid #3a1c00;border-radius:26px 20px 28px 18px/22px 27px 19px 26px;box-shadow:0 5px 0 #3a1c00,0 12px 20px rgba(80,40,0,.35);transform:rotate(-2deg);transition:transform .15s,box-shadow .15s}

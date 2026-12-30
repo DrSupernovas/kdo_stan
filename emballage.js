@@ -130,6 +130,7 @@ export class Emballage {
     }
     return l;
   }
+  vider() { this.coque.visible = false; for (const f of this.faces) { f.grille.fill(0); f.aire = 0; } } // tout est déjà déchiré (partie reprise)
   jeter(q) { q.g.children.forEach((o) => { for (const m of [].concat(o.material)) { m.alphaMap?.dispose(); m.dispose(); } }); q.s.g.dispose(); }
   aire(filtre = () => true) { return this.faces.reduce((n, f) => n + (filtre(f.k) ? f.aire : 0), 0); }
   prochain(vues) { const f = this.faces.filter((x) => vues(x.k) && x.aire).sort((a, b) => b.aire - a.aire)[0]; if (!f) return null; let n = f.grille.indexOf(1), j = Math.floor(f.grille.lastIndexOf(1) / G / 2 + n / G / 2); const l = []; for (let i = 0; i < G; i++) if (f.grille[j * G + i]) l.push(i); if (l.length) n = j * G + l[Math.min(l.length - 1, 8)]; return { k: f.k, u: (n % G + .5) / G * this.S, v: (Math.floor(n / G) + .5) / G * f.lv }; }

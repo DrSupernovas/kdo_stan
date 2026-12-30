@@ -3,7 +3,7 @@ import * as T from './lib/three.module.js';
 const COULEURS = ['#ff2f7e', '#10b3b8', '#ff5a2a', '#fff3dc', '#2b9fe6', '#ff7fb2'];
 // x, y (de -1 à 1 dans l'écran), rayon (part de la hauteur, ou de la largeur sur un téléphone), profondeur.
 // Les profondeurs sont assez écartées pour qu'un ballon ne touche jamais la ficelle d'un autre, même poussé par la souris.
-const LARGE = [[-.84, .5, .2, .8], [.83, .52, .205, .8], [-.6, .7, .135, .885], [.6, .72, .14, .885], [-.635, -.06, .11, .7], [.665, -.02, .11, .7]], HAUT = [[-.62, .56, .2, .98], [.6, .6, .21, .98], [-.06, .8, .15, 1.07], [.24, .47, .1, 1.07], [-.86, .86, .11, 1.14], [.5, .92, .09, 1.14]];
+const LARGE = [[-.84, .5, .2, .8], [.83, .52, .205, .8], [-.6, .7, .135, .885], [.6, .72, .14, .885], [-.635, -.06, .11, .7], [.665, -.02, .11, .7]], HAUT = [[-.62, .56, .2, .98], [.6, .6, .21, .98], [-.06, .8, .15, 1.07], [.24, .47, .1, 1.07], [-.86, .86, .11, 1.14], [.26, .93, .09, 1.14]];
 function peau(c) { // le ballon peint sur une boule : ombre dessous, reflet de fenêtre, bord éclairé
   const q = document.createElement('canvas'); q.width = q.height = 256; const x = q.getContext('2d'), k = (n) => '#' + new T.Color(c).lerp(new T.Color(n > 0 ? '#ffffff' : c === '#fff3dc' ? '#b8772e' : '#3a0018'), Math.abs(n)).getHexString();
   let g = x.createRadialGradient(96, 84, 8, 128, 128, 132); g.addColorStop(0, k(.5)); g.addColorStop(.32, k(.1)); g.addColorStop(.68, c); g.addColorStop(.9, k(-.26)); g.addColorStop(1, k(-.1)); x.fillStyle = g; x.fillRect(0, 0, 256, 256);

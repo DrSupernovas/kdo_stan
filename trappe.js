@@ -8,6 +8,7 @@ export function creerTrappe({ parent, z, sol, laiton, image, poser, son }) {
   const anneau = poser(new T.Mesh(new T.TorusGeometry(.085, .017, 12, 36), laiton)); anneau.position.set(0, H * .6, .045); axe.add(anneau);
   const fond = Math.PI / 2 + Math.asin(Math.min(.5, sol)); let reste = Infinity, t = 0, a = 0, v = 0, pose = false;
   return {
+    ouverte() { reste = 0; pose = true; axe.rotation.x = a = fond; }, // déjà ouverte (partie reprise)
     ouvrir(attente) { if (reste === Infinity) reste = attente; },
     image(dt) {
       if (pose || reste === Infinity) return; if (reste > 0) { reste -= dt; if (reste > 0) return; son('couvercle', .55, 1.5); }

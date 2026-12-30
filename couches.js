@@ -35,6 +35,7 @@ export function creerCouche({ paquet, S, aniso, son, consigne, n }) {
     for (const o of blocs) o.m.traverse((q) => { q.userData.tire = { bas(p) { o.prise = true; o.d0 = p; o.min = libre(o, -1); o.max = libre(o, 1); o.p0 = o.p; o.but = o.p; }, glisse(p) { o.but = Math.max(o.min, Math.min(o.max, o.p0 + (o.v ? o.d0.y - p.y : p.x - o.d0.x) / c)); }, haut() { o.prise = false; caler(o, Math.round(o.but)); } }; });
     P.image = (dt) => { for (const o of blocs) { o.a = vers(o.a, o.prise ? o.but : o.p, dt, 22); let x = o.v ? o.c + .5 : o.a + o.L / 2, y = o.v ? o.a + o.L / 2 : o.r + .5, z = .024; if (o.sort !== undefined) { o.sort += dt; const k = doux(borne(o.sort / 1.1)); x += 1.75 * k; halo.material.opacity = .4 + .5 * k; } o.m.position.set((x - 3) * c, (3 - y) * c, z); } };
     const lien = relier(1.235, [20, 14], 'trefle'); P.suite = (v) => lien.lancer(.1, 4.5, () => { son('couvercle', .4, 1.7); v.ouvrir(.01); }); // la pièce pousse la première roue en sortant
+    P.etat = () => blocs.map((o) => o.p); P.remet = (l, fait) => { blocs.forEach((o, i) => { o.p = o.a = l[i]; }); if (fait) { blocs[0].sort = 9; lien.fini(); } };
     P.essai = { type: 'blocs', blocs, libre, caler };
 
     /* devant, derrière la trappe : une seule couleur par tube */
@@ -44,9 +45,10 @@ export function creerCouche({ paquet, S, aniso, son, consigne, n }) {
       for (const [y, h] of [[-.49, .11], [.2, .05]]) { const b = poser(new T.Mesh(pave(1.2, h, .2, .02, .008), A.noyer)); b.position.set(0, y, .02); Q.g.add(b); } } let choisi = -1;
     const X = (i) => (i - 2.5) * .19, Y = (j) => -.375 + .152 * j, tubes = D.map((l, i) => { const v = new T.Mesh(new T.CylinderGeometry(.087, .087, .7, 40, 1, true), verre), b = new T.Mesh(new T.SphereGeometry(.087, 32, 14, 0, TOUR, QUART, QUART), verre), a = poser(new T.Mesh(new T.TorusGeometry(.089, .013, 14, 44), laiton)), f = new T.Mesh(new T.CylinderGeometry(.0885, .0885, .56, 6, 1, true, -.62, .2), reflet), z = new T.Mesh(new T.BoxGeometry(.186, 1.05, .2), vide); v.position.set(X(i), -.02, .13); f.position.set(X(i), -.03, .13); Q.g.add(muet(f)); b.position.set(X(i), -.37, .13); a.position.set(X(i), .33, .13); a.rotation.x = QUART; z.position.set(X(i), 0, .13); Q.g.add(v, b, a, z); geste(z, () => toucher(i)); return l.map((t, j) => { const m = poser(new T.Mesh(new T.SphereGeometry(.0745, 36, 24), billes[t])); m.rotation.set(Math.random() * 6, Math.random() * 6, 0); m.position.set(X(i), Y(j), .13); Q.g.add(m); return { t, m, route: [] }; }); });
     const haut = (i) => tubes[i][tubes[i].length - 1];
-    function toucher(i) { if (choisi < 0) { if (tubes[i].length) { choisi = i; haut(i).route = [[X(i), .43]]; son('pose', .25, 2); } return; } const a = choisi, b = haut(a); choisi = -1; if (i !== a && tubes[i].length < 4 && (!tubes[i].length || haut(i).t === b.t)) { tubes[a].pop(); tubes[i].push(b); b.route = [[X(a), .43], [X(i), .43], [X(i), Y(tubes[i].length - 1)]]; b.son = true; if (tubes.every((l) => !l.length || (l.length === 4 && l.every((q) => q.t === l[0].t)))) setTimeout(Q.gagne, 700); } else { b.route = [[X(a), Y(tubes[a].length - 1)]]; if (i !== a) son('pose', .3, .7); } }
+    function toucher(i) { if (choisi < 0) { if (tubes[i].length) { choisi = i; haut(i).route = [[X(i), .43]]; son('pose', .25, 2); } return; } const a = choisi, b = haut(a); choisi = -1; if (i !== a && tubes[i].length < 4 && (!tubes[i].length || haut(i).t === b.t)) { tubes[a].pop(); tubes[i].push(b); b.route = [[X(a), .43], [X(i), .43], [X(i), Y(tubes[i].length - 1)]]; b.son = true; if (Q.bon()) setTimeout(Q.gagne, 700); } else { b.route = [[X(a), Y(tubes[a].length - 1)]]; if (i !== a) son('pose', .3, .7); } }
     Q.image = (dt) => { for (const l of tubes) for (const o of l) { let d = dt * 3.6; while (o.route.length && d > 0) { const [x, y] = o.route[0], p = o.m.position, r = Math.hypot(x - p.x, y - p.y); if (r <= d) { p.x = x; p.y = y; d -= r; o.route.shift(); if (!o.route.length && o.son) { o.son = false; son('pose', .35, 1.8); } } else { p.x += (x - p.x) / r * d; p.y += (y - p.y) / r * d; o.m.rotation.z -= (x - p.x) / r * d * 9; o.m.rotation.x -= (y - p.y) / r * d * 9; d = 0; } } } };
     Q.suite = () => Q.devisser();
+    Q.bon = () => tubes.every((l) => !l.length || (l.length === 4 && l.every((q) => q.t === l[0].t))); Q.etat = () => tubes.map((l) => l.map((o) => o.t)); Q.remet = (l) => { const sac = tubes.flat(); l.forEach((ts, i) => { tubes[i] = ts.map((t, j) => { const o = sac.splice(sac.findIndex((x) => x.t === t), 1)[0]; o.route = []; o.m.position.set(X(i), Y(j), .13); return o; }); }); };
     Q.essai = { type: 'tubes', tubes, toucher }; Q.fermer();
   } else {
     /* derrière : jouer la chanson du jour au xylophone */
@@ -55,6 +57,7 @@ export function creerCouche({ paquet, S, aniso, son, consigne, n }) {
     const lampes = AIR.map((_, i) => { const s = poser(new T.Mesh(new T.TorusGeometry(.026, .008, 10, 28), laiton)), m = new T.Mesh(new T.SphereGeometry(.024, 20, 14), laque('#8a6a4c')), h = lueur('#ffcf4a', .17); s.position.set((i - 5.5) * .092, .46, .042); m.position.copy(s.position); h.position.copy(s.position); h.position.z += .03; m.userData.h = h; P.g.add(s, m, h); return m; });
     P.image = (dt) => { faux -= dt; for (const o of lames) { o.t += dt; o.m.position.z = .085 - .028 * Math.exp(-o.t * 14) + .008 * Math.sin(o.t * 90) * Math.exp(-o.t * 7); o.l2.material.opacity = .8 * Math.exp(-o.t * 4); } lampes.forEach((m, i) => { const c = faux > 0 ? '#f0322c' : i < ou ? '#ffc928' : '#8a6a4c'; m.userData.h.material.color.set(c); m.userData.h.material.opacity = faux > 0 || i < ou ? .9 : 0; m.material.color.set(c); m.material.emissive.set(c); m.material.emissiveIntensity = faux > 0 || i < ou ? .8 : 0; }); };
     const lien = relier(.55, [16, 22, 16, 14], 'losange'); P.suite = (v) => lien.lancer(.1, 4.5, () => { son('couvercle', .4, 1.7); v.ouvrir(.01); });
+    P.bon = () => ou >= AIR.length; P.etat = () => ou; P.remet = (n2, fait) => { ou = n2; if (fait) lien.fini(); };
     P.essai = { type: 'air', lames, AIR };
 
     /* devant, derrière la trappe : trois anneaux liés, l'image doit être droite */
@@ -72,6 +75,7 @@ export function creerCouche({ paquet, S, aniso, son, consigne, n }) {
     for (const [i, f] of [[0, 3], [1, 5], [2, 6]]) for (let k = 0; k < f; k++) tourner(i); for (const o of anneaux) o.a = o.q;
     Q.image = (dt) => { for (const o of anneaux) { o.a = vers(o.a, o.q, dt, 9); o.m.rotation.z = -o.a * TOUR / 8; } };
     Q.suite = () => Q.devisser();
+    Q.bon = () => anneaux.every((o) => o.q % 8 === 0); Q.etat = () => anneaux.map((o) => ((o.q % 8) + 8) % 8); Q.remet = (l) => anneaux.forEach((o, i) => { o.q = o.a = l[i]; });
     Q.essai = { type: 'anneaux', anneaux, LIENS, tourner }; Q.fermer();
   }
   for (const p of panneaux) p.image(1);
@@ -79,7 +83,12 @@ export function creerCouche({ paquet, S, aniso, son, consigne, n }) {
   /* tourner le paquet, toucher une pièce, ou la faire glisser */
   const DEVANT = -.3; let prise = null, touche = null, cote = 0, angle = repos, veut = DEVANT, depart = 0, x0 = 0, y0 = 0, bouge = false, fin = -1, k = 0, vie = 0, finDans = 0, actif = true;
   function dire() { if (fin >= 0 || panneaux.every((q) => q.fait)) { consigne(''); return; } const p = panneaux.find((q) => q.k === ((-cote % 4) + 4) % 4), reste = panneaux.find((q) => !q.fait); consigne(p && !p.fait ? p.aide() : p && reste ? !reste.ouvert ? '' : 'Clac ! Quelque chose s\'est ouvert…' : 'Rien ici… continue de tourner'); }
+  const fait = (p) => p.fait || !!p.bon?.();
+  function ranger() { paquet.rotation.y = repos; k = 0; actif = false; M.retirer(); panneaux.forEach((q) => q.g.parent.removeFromParent()); }
   return {
+    /* la partie en cours, pour la reprendre plus tard */
+    get etat() { return { c: cote, p: panneaux.map((p) => [p.etat(), +fait(p)]) }; }, get resolu() { return !actif || fin >= 0 || panneaux.every(fait); }, ranger,
+    remettre(s) { k = 1; vie = 2; cote = s.c; angle = veut = DEVANT + cote * QUART; panneaux.forEach((p, i) => { const [l, f] = s.p[i]; p.fait = !!f; p.remet(l, p.fait); }); if (panneaux[0].fait) { panneaux[1].ouvert = true; panneaux[1].volet.ouverte(); } },
     get cle() { const p = panneaux.find((q) => q.k === ((-cote % 4) + 4) % 4), reste = panneaux.some((s) => !s.fait); return !reste ? 'papier' : !p ? 'vide' : p.fait ? 'signe' : p.ouvert ? p.essai.type : 'trappe'; },
     n, panneaux, dire, get actif() { return actif; }, get k() { return doux(k); }, get fini() { return fin >= 0 || finDans > 0; },
     bas(rayon, x, y) { x0 = x; y0 = y; bouge = false; touche = null; prise = null; if (fin >= 0 || finDans > 0) return; const t = rayon.intersectObjects(panneaux.map((p) => p.g), true).find((q) => q.object.visible), P = t && panneaux.find((q) => { let m = t.object; while (m && m !== q.g) m = m.parent; return m; }); depart = veut; prise = 'paquet'; if (P && P.ouvert && !P.fait) { const d = t.object.userData; if (d.tire) { const p = surPanneau(rayon, P.g); if (p) { prise = { d: d.tire, P }; d.tire.bas(p); } } else touche = d.geste || null; } },
@@ -92,7 +101,7 @@ export function creerCouche({ paquet, S, aniso, son, consigne, n }) {
       if (fin < 0) { k = Math.min(1, k + dt / 1.1); angle = vers(angle, veut, dt, 7); paquet.rotation.y = angle; return; }
       const avant = fin; fin += dt; const e = Math.max(0, fin - .5); if (avant < .95 && fin >= .95) son('pose', .7, .85); for (const { g } of panneaux) g.position.y = H0 - 4 * e * e; M.tomber(4 * e * e);
       const but = repos + Math.round((angle - repos) / TOUR) * TOUR; if (fin > .9) { angle = vers(angle, but, dt, 4); k = Math.max(0, k - dt / 1.2); } paquet.rotation.y = angle;
-      if (fin > 2.6) { paquet.rotation.y = repos; k = 0; actif = false; M.retirer(); panneaux.forEach((q) => q.g.parent.removeFromParent()); consigne('Déchire le papier'); }
+      if (fin > 2.6) { ranger(); consigne('Déchire le papier'); }
     },
   };
 }

@@ -51,19 +51,26 @@ function indice() {
 }
 $('ampoule').onclick = indice; $('zone').addEventListener('pointerdown', cacher); $('papier').onclick = cacher;
 function consigne(t) { const c = $('consigne'), m = table[t]; c.replaceChildren(); if (!t) return; if (!m) { c.textContent = t; return; } const i = new Image(); i.src = `mots/${m[0]}`; i.alt = t; if (m[1] > 1) i.className = 'deux'; c.append(i); }
+/* la partie est gardée dans ce navigateur : on peut fermer la page et revenir */
+const CLE = 'kdo_stan'; let garde = null, stop = false;
+const relire = () => { try { const s = JSON.parse(localStorage.getItem(CLE)); return s?.v === 1 ? s : null; } catch { return null; } }, effacer = () => { stop = true; try { localStorage.removeItem(CLE); } catch {} location.reload(); };
+function garder() { if (stop || !scene) return; const e = scene.etat; $('refaire').hidden = !e; if (!e) return; const s = JSON.stringify({ v: 1, e, vus }); if (s !== garde) try { localStorage.setItem(CLE, garde = s); } catch {} }
+let sur = 0; $('refaire').onclick = () => { if (sur) return effacer(); cacher(); consigne('Tout recommencer ? Touche encore la flèche'); sur = setTimeout(() => { sur = 0; scene.redire(); }, 4500); };
 async function lancerCadeau() {
-  [table, indices] = await Promise.all(['mots.json', 'indices.json'].map(async (f) => (await fetch(f)).json())); const mots = await Promise.all(['etiquette.png', 'etiquette2.png', 'dos.png'].map(charger)); dos = mots[2]; for (const [n] of Object.values(table)) charger(n);
+  [table, indices] = await Promise.all(['mots.json', 'indices.json'].map(async (f) => (await fetch(f)).json())); const mots = await Promise.all(['etiquette.png', 'etiquette2.png', 'dos.png'].map(charger)); dos = mots[2]; for (const [n] of Object.values(table)) charger(n).catch(() => {});
   try { scene = await (await import('./scene3d.js')).creerScene($('scene'), mots); }
   catch (e) { console.error(e); $('consigne').textContent = 'Le paquet ne peut pas s\'ouvrir sur cet appareil.'; return; }
   document.body.classList.add('pret');
-  let musique = false;
-  scene.jouer({
+  let musique = false; const avant = relire(); Object.assign(vus, avant?.vus);
+  try { scene.jouer({
+    reprise: avant?.e,
     zone: $('zone'),
     consigne,
     carte: { recto, verso },
     fini: () => { setTimeout(finir, 600); },
     son: (n, v, vitesse = 1, dans = 0) => { reveiller(); jouer(n, v, dans, vitesse); if (!musique) { musique = true; jouer('musique', .32, 1); } },
-  });
+  }); } catch (e) { console.error(e); if (avant) return effacer(); throw e; } // une sauvegarde abîmée ne doit jamais bloquer le cadeau
+  garder(); setInterval(garder, 700); addEventListener('pagehide', garder); document.addEventListener('visibilitychange', garder);
 }
 function finir() { cacher(); $('ampoule').hidden = true; baisser('musique', .5); jouer('anniversaire', .7, .5); consigne(''); confetti(); }
 
