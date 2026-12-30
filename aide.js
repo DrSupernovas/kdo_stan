@@ -4,6 +4,51 @@ import * as T from './lib/three.module.js';
 const cote = (t) => [t % 3 ? t - 1 : -1, t % 3 < 2 ? t + 1 : -1, t - 3, t + 3].filter((v) => v >= 0 && v < 9);
 const cible = (x, y) => (v) => v.set(x, y, v.z);
 
+// le puzzle du gâteau : les morceaux à toucher, par le chemin le plus court
+export function cheminImage(debut) {
+  const but = '012345678';
+  const reste = (cases) => {
+    let total = 0;
+    for (let i = 0; i < 9; i++) {
+      const n = +cases[i];
+      if (n < 8) {
+        total += Math.abs((n % 3) - (i % 3)) + Math.abs(((n / 3) | 0) - ((i / 3) | 0));
+      }
+    }
+    return total;
+  };
+  const vus = new Map([[debut, { avant: null, coups: 0 }]]);
+  // rangés par longueur estimée, la plus courte d'abord
+  const files = [];
+  const ranger = (cases, coups) => (files[coups + reste(cases)] ??= []).push([cases, coups]);
+  ranger(debut, 0);
+
+  for (let total = 0; total < files.length; total++) {
+    while (files[total]?.length) {
+      const [actuel, coups] = files[total].pop();
+      if (actuel === but) {
+        const chemin = [];
+        for (let etape = vus.get(but); etape.avant; etape = vus.get(etape.avant)) {
+          chemin.unshift(etape.morceau);
+        }
+        return chemin;
+      }
+      if (coups > vus.get(actuel).coups) continue;
+      const t = actuel.indexOf('8');
+      for (const v of cote(t)) {
+        const cases = [...actuel];
+        [cases[t], cases[v]] = [cases[v], cases[t]];
+        const suivant = cases.join('');
+        if (!(vus.get(suivant)?.coups <= coups + 1)) {
+          vus.set(suivant, { avant: actuel, morceau: +actuel[v], coups: coups + 1 });
+          ranger(suivant, coups + 1);
+        }
+      }
+    }
+  }
+  return [];
+}
+
 export const COUPS = {
   circuit({ cases, solution }) {
     // le premier tuyau mal tourné
@@ -64,38 +109,13 @@ export const COUPS = {
     );
   },
   image({ T8: voisins }) {
-    const but = '012345678';
-    const distance = Array(9);
+    const depart = Array(9);
     voisins.forEach((ordre) => {
-      distance[ordre.n] = ordre.i;
+      depart[ordre.n] = ordre.i;
     });
-    const vus = new Map([[but, null]]);
-    let file = [but];
-    const fin = distance.join(''); // on part de l'image finie et on remonte
-
-    while (file.length && !vus.has(fin)) {
-      const suite = [];
-
-      for (const courant of file) {
-        const t = courant.indexOf('8');
-
-        for (const v of cote(t)) {
-          const cases = [...courant];
-          [cases[t], cases[v]] = [cases[v], cases[t]];
-          const suivant = cases.join('');
-          if (!vus.has(suivant)) {
-            vus.set(suivant, courant);
-            suite.push(suivant);
-          }
-        }
-      }
-
-      file = suite;
-    }
-
-    const actuel = vus.get(fin);
-    if (!actuel) return;
-    const coups = voisins[+actuel[fin.indexOf('8')]];
+    const [premier] = cheminImage(depart.join(''));
+    if (premier === undefined) return;
+    const coups = voisins[premier];
 
     return {
       m: coups.m,
@@ -290,7 +310,8 @@ export function cacherCoup() {
   rond?.removeFromParent();
 }
 
-export function montrerCoup(enigmes, cle) {
+// guide : le rond reste et montre chaque coup, jusqu'à la fin de l'énigme
+export function montrerCoup(enigmes, cle, guide) {
   // vrai si un coup a été montré
   cacherCoup();
   const panneau = enigmes.panneaux.find((panneau2) =>
@@ -304,7 +325,7 @@ export function montrerCoup(enigmes, cle) {
         }[cle],
   );
 
-  if (!panneau || panneau.fait) return false;
+  if (!panneau || panneau.fait || panneau.bon?.()) return false;
   const coup = panneau.essai.coup ? panneau.essai.coup() : COUPS[cle]?.(panneau.essai, enigmes);
   if (!coup) return false;
   rond = anneau(coup.t);
@@ -312,23 +333,37 @@ export function montrerCoup(enigmes, cle) {
   debut.z = coup.z;
   const arrivee = debut.clone();
   coup.vers?.(arrivee);
+  rond.userData = { debut, arrivee };
   panneau.g.add(rond);
   const ici = tour;
   const depart = performance.now();
+  const etat = JSON.stringify(panneau.etat());
+  let change = 0;
 
   (function bouger() {
     if (ici !== tour) return;
     const t = (performance.now() - depart) / 1000;
-    if (t > 4.8 || panneau.fait) {
+    if ((t > 4.8 && !guide) || panneau.fait) {
       cacherCoup();
       return;
+    }
+    if (guide) {
+      rond.visible = !change && enigmes.cle === cle;
+      if (!change && JSON.stringify(panneau.etat()) !== etat) {
+        change = t;
+      }
+      // il a joué : on laisse la pièce arriver, puis on montre la suite
+      if (change && t > change + 0.45) {
+        montrerCoup(enigmes, cle, true);
+        return;
+      }
     }
     const u = t % 1.6;
     const k = coup.vers ? Math.min(1, Math.max(0, (u - 0.45) / 0.7)) : 0;
     rond.position.lerpVectors(debut, arrivee, k * k * (3 - 2 * k));
     rond.scale.setScalar(1 + 0.05 * Math.sin(t * 7));
     for (const objet of rond.children) {
-      objet.material.opacity = Math.min(1, 0.3 + t * 5, (4.8 - t) * 3);
+      objet.material.opacity = Math.min(1, 0.3 + t * 5, guide ? 1 : (4.8 - t) * 3);
     }
     requestAnimationFrame(bouger);
   })();

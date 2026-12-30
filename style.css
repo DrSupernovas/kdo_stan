@@ -156,8 +156,8 @@ button {
   position: fixed;
   right: 22px;
   bottom: 92px;
-  max-width: min(330px, 82vw);
-  padding: 20px 22px 14px;
+  max-width: min(250px, 66vw);
+  padding: 14px 16px 10px;
   background: #fff8e3;
   box-shadow: 0 10px 22px rgba(80, 40, 0, 0.32);
   transform: translateY(16px) rotate(4deg);

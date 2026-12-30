@@ -510,10 +510,10 @@ export function chapeaux(lui, { atelier, geste, son }) {
       const vide = rang.indexOf('.');
       return {
         x: placeX(i),
-        y: placeY(i) + 0.13,
-        t: 0.22,
-        z: 0.27,
-        vers: (v) => v.set(placeX(vide), placeY(vide) + 0.13, v.z),
+        y: placeY(i) + 0.11,
+        t: 0.17,
+        z: 0.14,
+        vers: (v) => v.set(placeX(vide), placeY(vide) + 0.11, v.z),
       };
     },
   };

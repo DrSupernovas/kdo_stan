@@ -800,6 +800,10 @@ export function creerCouche({ paquet, S: TAILLE, aniso, son, consigne, n: numero
       type: 'air',
       lames,
       AIR,
+      coup() {
+        const { x, y } = lames[AIR[position]].m.position;
+        return { x, y, t: 0.3, z: 0.2 };
+      },
     };
 
     // à gauche : les trois anneaux
@@ -1080,8 +1084,14 @@ export function creerCouche({ paquet, S: TAILLE, aniso, son, consigne, n: numero
     second.lien = relier(3, 1, 1.0, [22, 16], 'lune');
 
     // les deux derniers
-    ajouterCote(1, 'Retrouve les paires', paires).lien = relier(1, 0, 0.7, [14, 14, 20], 'trefle');
-    ajouterCote(0, 'Remets chaque chapeau sur sa couleur', chapeaux);
+    ajouterCote(1, 'Remets chaque chapeau sur sa couleur', chapeaux).lien = relier(
+      1,
+      0,
+      0.7,
+      [14, 14, 20],
+      'trefle',
+    );
+    ajouterCote(0, 'Retrouve les paires', paires);
   }
 
   for (const lui of panneaux) {

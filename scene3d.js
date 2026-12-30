@@ -892,6 +892,8 @@ export async function creerScene(canvas, mots) {
   let reste = 0;
   let manuel = false;
   let arretImage = false;
+  let vite = 1; // plusieurs pas de jeu par image dessinée
+  let encore = 0;
   let surDessus = 0;
   let suit = 1;
   let posee = false;
@@ -2200,11 +2202,86 @@ export async function creerScene(canvas, mots) {
   const face = new T.Quaternion();
   const devant = V();
 
+  // un papier tombé entre nous et le cadeau s'efface doucement
+  const genants = [];
+  let tVue = 0;
+
+  function gene(objet, tissu) {
+    const loin = cam.position.length();
+    const cote = 0.62 * COTE * ech;
+    const coin = V();
+    let [gauche, droite, bas, haut] = [1, -1, 1, -1];
+    for (let i = 0; i < 8; i++) {
+      coin.set(i & 1 ? cote : -cote, sol + (i & 2 ? 1.5 : 0.2) * ech, i & 4 ? cote : -cote).project(cam);
+      gauche = Math.min(gauche, coin.x);
+      droite = Math.max(droite, coin.x);
+      bas = Math.min(bas, coin.y);
+      haut = Math.max(haut, coin.y);
+    }
+    const devant = coin.set(0, sol + 0.75 * ech, 0).distanceTo(cam.position) - cote;
+    let dessus = 0;
+    for (let k = 0; k < tissu.n; k += 3) {
+      objet.localToWorld(coin.fromArray(tissu.p, k * 3));
+      const distance = coin.distanceTo(cam.position);
+      if (distance > devant) continue;
+      if (distance < loin * 0.4) return true;
+      coin.project(cam);
+      if (coin.x > gauche && coin.x < droite && coin.y > bas && coin.y < haut && ++dessus > 3) return true;
+    }
+    return false;
+  }
+
+  function degager(dt) {
+    tVue += dt;
+    if (tVue > 0.25 && etape !== 0) {
+      tVue = 0;
+      for (const niveau of niveaux.slice(0, niv + 1)) {
+        const tombes = niveau.emb.bandes.filter((feuille) => feuille.etat === 2 && feuille.t > 0.7);
+        for (const { g, m, s: tissu } of [...tombes, ...niveau.souples]) {
+          const objet = g || m;
+          if (!objet.visible || objet.userData.part || !gene(objet, tissu)) continue;
+          objet.userData.part = true;
+          const mailles = objet.isMesh ? [objet] : objet.children;
+          for (const maille of mailles) {
+            const copier = (matiere) => Object.assign(matiere.clone(), { transparent: true });
+            maille.material = Array.isArray(maille.material)
+              ? maille.material.map(copier)
+              : copier(maille.material);
+            maille.castShadow = false;
+          }
+          genants.push({ objet, matieres: mailles.flatMap((maille) => maille.material), reste: 1 });
+        }
+      }
+    }
+    for (const lui of genants) {
+      if (lui.reste <= 0) continue;
+      lui.reste -= dt / 0.5;
+      for (const matiere of lui.matieres) {
+        matiere.opacity = Math.max(0, lui.reste);
+        if (matiere.alphaMap) {
+          matiere.alphaTest = Math.max(0.01, 0.5 * lui.reste);
+        }
+      }
+      lui.objet.visible = lui.reste > 0;
+    }
+  }
+
+  function defiler(now) {
+    const pas = Math.min(50, now - avant);
+    for (encore = vite - 1; encore > 0; encore--) {
+      image(avant + pas);
+    }
+    if (vite > 1) {
+      avant = now - pas;
+    }
+    image(now);
+  }
+
   function image(now) {
     const reel = (now - avant) / 1000;
     const dt = Math.max(0, Math.min(0.08, reel));
     avant = now;
-    if (!manuel) {
+    if (!manuel && vite === 1) {
       mesurer(reel);
     }
     t += dt;
@@ -2283,6 +2360,7 @@ export async function creerScene(canvas, mots) {
       soleil.target.position.y = 0.6 * ech;
     }
     cam.updateMatrixWorld();
+    degager(dt);
     flotter(dt, t, cam, dist);
 
     if (etape === 0) {
@@ -2474,10 +2552,11 @@ export async function creerScene(canvas, mots) {
     });
 
     geometrie.attributes.position.needsUpdate = geometrie.attributes.color.needsUpdate = true;
+    if (encore) return;
     rendu.shadowMap.needsUpdate = enigmes.actif || etape > 0 || prise > 0 || t < 1;
     rendu.render(scene, cam);
     if (!arretImage) {
-      requestAnimationFrame(image);
+      requestAnimationFrame(defiler);
     }
   }
 
@@ -2542,6 +2621,12 @@ export async function creerScene(canvas, mots) {
       }
     },
     avancer,
+    get temps() {
+      return t;
+    },
+    accelerer(fois) {
+      vite = fois;
+    },
     redire,
     get etat() {
       if (niv < 2 && (etape === 4 || etape === 8))
@@ -2577,8 +2662,8 @@ export async function creerScene(canvas, mots) {
     get enigmes() {
       return enigmes;
     },
-    montrer() {
-      return enigmes.actif && montrerCoup(enigmes, enigmes.cle);
+    montrer(guide) {
+      return enigmes.actif && montrerCoup(enigmes, enigmes.cle, guide);
     },
     cacherCoup,
     ou(objet) {
@@ -2590,9 +2675,10 @@ export async function creerScene(canvas, mots) {
     essai(secondes) {
       manuel = arretImage = true;
       const images = Math.max(1, Math.round(secondes * 30));
-      for (let i = 0; i < images; i++) {
+      for (encore = images - 1; encore >= 0; encore--) {
         image(avant + 1000 / 30);
       }
+      encore = 0;
 
       return {
         etape,
@@ -2603,6 +2689,9 @@ export async function creerScene(canvas, mots) {
       };
     },
     // pour les essais
+    get genants() {
+      return genants.length;
+    },
     pause() {
       arretImage = true;
     },

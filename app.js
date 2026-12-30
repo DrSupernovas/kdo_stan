@@ -136,7 +136,7 @@ const charger = (nom) =>
 let indices = {};
 const vus = {};
 
-// le dernier indice montre directement le coup
+// l'avant-dernier indice montre le coup, le dernier guide jusqu'à la fin
 const COUPS = [
   'circuit',
   'boutons',
@@ -145,11 +145,14 @@ const COUPS = [
   'balance',
   'ficelles',
   'tubes',
+  'air',
   'chapeaux',
   'paires',
   'anneaux',
 ];
+let finPapier = 0;
 function cacher() {
+  clearTimeout(finPapier);
   trouver('papier').classList.remove('la');
 }
 
@@ -164,7 +167,7 @@ function indice() {
   }
 
   const numero =
-    papier.classList.contains('la') || !(cle in vus)
+    papier.classList.contains('la') || !(cle in vus) || (COUPS.includes(cle) && vus[cle] === liste.length - 2)
       ? (vus[cle] = COUPS.includes(cle)
           ? Math.min((vus[cle] ?? -1) + 1, liste.length - 1)
           : ((vus[cle] ?? -1) + 1) % liste.length)
@@ -190,8 +193,11 @@ function indice() {
   papier.classList.add('la');
   jouer('froisse', 0.2, 0, 1.6);
   scene.cacherCoup();
-  if (COUPS.includes(cle) && numero === liste.length - 1) {
-    scene.montrer();
+  // le rond suffit : le papier s'en va pour laisser voir le jeu
+  clearTimeout(finPapier);
+  finPapier = setTimeout(cacher, COUPS.includes(cle) && numero >= liste.length - 2 ? 2800 : 9000);
+  if (COUPS.includes(cle) && numero >= liste.length - 2) {
+    scene.montrer(numero === liste.length - 1);
   }
 }
 
@@ -225,8 +231,8 @@ let stop = false;
 const relire = () => {
   try {
     const sauvegarde = JSON.parse(localStorage.getItem(CLE));
-    // le 3e paquet a changé d'ordre après la version 1
-    const bonne = sauvegarde?.v === 2 || (sauvegarde?.v === 1 && sauvegarde.e.n < 2);
+    // le 3e paquet a changé d'ordre après la version 2
+    const bonne = sauvegarde?.v === 3 || (sauvegarde?.v < 3 && sauvegarde.e.n < 2);
     return bonne ? sauvegarde : null;
   } catch {
     return null;
@@ -247,7 +253,7 @@ function garder() {
   trouver('refaire').hidden = !etat;
   if (!etat) return;
   const texte = JSON.stringify({
-    v: 2,
+    v: 3,
     e: etat,
     vus,
   });
