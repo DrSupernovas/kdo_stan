@@ -305,13 +305,73 @@ function anneau(t) {
   return groupe;
 }
 
+// la main : elle touche, ou elle attrape et fait glisser
+let image = null;
+function main(taille) {
+  if (!image) {
+    const toile = document.createElement('canvas');
+    toile.width = 256;
+    toile.height = 320;
+    const ctx = toile.getContext('2d');
+    ctx.lineJoin = ctx.lineCap = 'round';
+    const contour = new Path2D(
+      'M104 32 C104 8 146 8 146 32 L146 132 C152 116 182 118 184 138 C192 126 216 130 218 150 C228 142 246 150 246 170 L246 226 C246 276 216 306 172 306 L144 306 C112 306 94 292 78 266 L28 188 C14 164 42 146 62 166 L104 208 Z',
+    );
+    ctx.shadowColor = 'rgba(40,16,0,.45)';
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetY = 6;
+    ctx.fillStyle = '#fffaf0';
+    ctx.fill(contour);
+    ctx.shadowColor = 'transparent';
+    ctx.lineWidth = 11;
+    ctx.strokeStyle = '#3a1c00';
+    ctx.stroke(contour);
+    ctx.lineWidth = 7;
+    ctx.stroke(new Path2D('M146 132 L146 196 M184 140 L184 200 M218 152 L218 204'));
+    image = new T.CanvasTexture(toile);
+    image.colorSpace = T.SRGBColorSpace;
+    image.anisotropy = 4;
+  }
+  const geometrie = new T.PlaneGeometry(taille, taille * 1.25);
+  geometrie.translate(taille * 0.012, -taille * 0.575, 0); // le bout du doigt est au point montré
+  const objet = new T.Mesh(
+    geometrie,
+    new T.MeshBasicMaterial({ map: image, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }),
+  );
+  objet.renderOrder = 60;
+  objet.raycast = () => {};
+  return objet;
+}
+
+const GLISSE = ['blocs', 'ficelles']; // on attrape et on fait glisser
+const DEUX = ['tubes', 'paires']; // on touche ici, puis là
+const doux = (x) => {
+  const k = Math.min(1, Math.max(0, x));
+  return k * k * (3 - 2 * k);
+};
+
+// où est la main, et si elle appuie, au temps u
+function geste(cle, u) {
+  if (GLISSE.includes(cle)) {
+    return { duree: 2.5, chemin: doux((u - 0.6) / 0.95), appui: doux((u - 0.3) / 0.2) - doux((u - 1.75) / 0.2) };
+  }
+  const tape = (t) => doux((u - t) / 0.14) - doux((u - t - 0.2) / 0.16);
+  if (DEUX.includes(cle)) {
+    return { duree: 2.6, chemin: doux((u - 0.8) / 0.55), appui: tape(0.35) + tape(1.5) };
+  }
+  return { duree: 1.5, chemin: 0, appui: tape(0.4) };
+}
+
 export function cacherCoup() {
   tour++;
   rond?.removeFromParent();
 }
 
-// guide : le rond reste et montre chaque coup, jusqu'à la fin de l'énigme
-export function montrerCoup(enigmes, cle, guide) {
+// les énigmes longues ont droit à plusieurs coups par indice, les autres à un seul
+const SUITE = { image: 4, circuit: 3, tubes: 3, chapeaux: 3, air: 3, blocs: 2 };
+
+// la main montre un petit bout de la solution, puis elle s'en va
+export function montrerCoup(enigmes, cle, reste = SUITE[cle] ?? 1) {
   // vrai si un coup a été montré
   cacherCoup();
   const panneau = enigmes.panneaux.find((panneau2) =>
@@ -328,12 +388,28 @@ export function montrerCoup(enigmes, cle, guide) {
   if (!panneau || panneau.fait || panneau.bon?.()) return false;
   const coup = panneau.essai.coup ? panneau.essai.coup() : COUPS[cle]?.(panneau.essai, enigmes);
   if (!coup) return false;
-  rond = anneau(coup.t);
   const debut = coup.m ? coup.m.position.clone() : new T.Vector3(coup.x, coup.y, 0);
   debut.z = coup.z;
   const arrivee = debut.clone();
   coup.vers?.(arrivee);
+  rond = new T.Group();
   rond.userData = { debut, arrivee };
+  const depuis = anneau(coup.t);
+  for (const halo of [...depuis.children]) {
+    halo.position.add(debut);
+    rond.add(halo);
+  }
+  const but = (GLISSE.includes(cle) || DEUX.includes(cle)) && coup.vers ? anneau(coup.t) : null;
+  if (but) {
+    but.position.copy(arrivee);
+    rond.add(but);
+  }
+  const doigt = main(0.3);
+  if (cle === 'anneaux') {
+    debut.y += (coup.t / 2) * 0.85; // on touche l'anneau, pas son milieu
+    rond.userData.debut = debut.clone().setY(debut.y - (coup.t / 2) * 0.85);
+  }
+  rond.add(doigt);
   panneau.g.add(rond);
   const ici = tour;
   const depart = performance.now();
@@ -343,27 +419,31 @@ export function montrerCoup(enigmes, cle, guide) {
   (function bouger() {
     if (ici !== tour) return;
     const t = (performance.now() - depart) / 1000;
-    if ((t > 4.8 && !guide) || panneau.fait) {
+    if (panneau.fait) {
       cacherCoup();
       return;
     }
-    if (guide) {
-      rond.visible = !change && enigmes.cle === cle;
-      if (!change && JSON.stringify(panneau.etat()) !== etat) {
-        change = t;
-      }
-      // il a joué : on laisse la pièce arriver, puis on montre la suite
-      if (change && t > change + 0.45) {
-        montrerCoup(enigmes, cle, true);
-        return;
-      }
+    rond.visible = !change && enigmes.cle === cle;
+    if (!change && JSON.stringify(panneau.etat()) !== etat) {
+      change = t;
     }
-    const u = t % 1.6;
-    const k = coup.vers ? Math.min(1, Math.max(0, (u - 0.45) / 0.7)) : 0;
-    rond.position.lerpVectors(debut, arrivee, k * k * (3 - 2 * k));
-    rond.scale.setScalar(1 + 0.05 * Math.sin(t * 7));
-    for (const objet of rond.children) {
-      objet.material.opacity = Math.min(1, 0.3 + t * 5, guide ? 1 : (4.8 - t) * 3);
+    // il a joué : on laisse la pièce arriver, puis on montre la suite s'il en reste
+    if (change && t > change + 0.45) {
+      if (reste > 1) {
+        montrerCoup(enigmes, cle, reste - 1);
+      } else {
+        cacherCoup();
+      }
+      return;
+    }
+    const { duree } = geste(cle, 0);
+    const { chemin, appui } = geste(cle, t % duree);
+    doigt.position.lerpVectors(debut, arrivee, chemin);
+    doigt.position.z += 0.03;
+    doigt.scale.setScalar(1.12 - 0.17 * appui);
+    doigt.material.opacity = Math.min(1, t * 4, (duree - (t % duree)) * 6, (t % duree) * 8);
+    if (but) {
+      but.scale.setScalar(0.94 + 0.06 * Math.sin(t * 6));
     }
     requestAnimationFrame(bouger);
   })();

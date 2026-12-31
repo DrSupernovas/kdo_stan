@@ -50,44 +50,128 @@ function tendre(barre, ax, ay, bx, by) {
 // la balance : la même masse des deux côtés, on ne voit que la hauteur des poids
 export function balance(lui, { atelier, geste, son }) {
   const MASSES = [8, 1, 7, 4, 3, 5];
-  const COULEURS = ['#f0322c', '#ffc928', '#13a890', '#ff5fae', '#1f9fd0', '#ff8a1f'];
+  const COULEURS = ['#f0322c', '#ffc928', '#fff3dc', '#ff5fae', '#1f9fd0', '#ff8a1f'];
   const BRAS = 0.3;
   const PIVOT = 0.36;
   const PLATEAU = -0.62;
-  const { laiton, acier, laque, pave, noyer } = atelier;
-  tapisser(lui, atelier, ['#fff3d2', '#f3cf90', 'rgba(255,255,255,.28)']);
+  const { laiton, acier, laque, noyer } = atelier;
+  tapisser(lui, atelier, ['#b9ebe2', '#3fa598', 'rgba(255,255,255,.13)']);
+  const tourner = (points, parts = 48) =>
+    new T.LatheGeometry(points.map(([rayon, y]) => new T.Vector2(rayon, y)), parts);
 
-  ajouter(lui.g, atelier, pave(0.5, 0.06, 0.2, 0.02, 0.008), noyer, 0, -0.515, 0.02);
-  ajouter(lui.g, atelier, new T.CylinderGeometry(0.02, 0.028, 0.86, 24), laiton, 0, -0.06, 0.09);
-  ajouter(lui.g, atelier, new T.SphereGeometry(0.036, 24, 16), laiton, 0, PIVOT + 0.09, 0.09);
+  // le pied tourné, comme une vieille balance d'épicier
+  const socle = ajouter(
+    lui.g,
+    atelier,
+    tourner([[0, 0], [0.27, 0], [0.28, 0.012], [0.27, 0.03], [0.22, 0.038], [0.2, 0.062], [0.1, 0.075], [0, 0.076]]),
+    noyer,
+    0,
+    -0.546,
+    0.125,
+  );
+  socle.scale.z = 0.34;
+  ajouter(
+    lui.g,
+    atelier,
+    tourner([
+      [0.075, 0], [0.078, 0.014], [0.05, 0.03], [0.03, 0.06], [0.026, 0.1], [0.046, 0.125], [0.046, 0.14],
+      [0.024, 0.165], [0.019, 0.4], [0.019, 0.62], [0.034, 0.64], [0.034, 0.655], [0.02, 0.675], [0.02, 0.83], [0, 0.83],
+    ]),
+    laiton,
+    0,
+    -0.472,
+    0.09,
+  );
+  ajouter(
+    lui.g,
+    atelier,
+    tourner([[0, 0], [0.026, 0], [0.03, 0.012], [0.014, 0.026], [0.03, 0.05], [0.026, 0.072], [0.008, 0.09], [0, 0.098]]),
+    laiton,
+    0,
+    PIVOT + 0.045,
+    0.09,
+  );
+
+  // le cadran : l'aiguille est au milieu quand c'est équilibré
+  const OUVERTURE = 0.5;
+  const arc = (dedans, dehors) =>
+    new T.RingGeometry(dedans, dehors, 48, 1, -QUART - OUVERTURE, OUVERTURE * 2);
+  ajouter(lui.g, atelier, arc(0.196, 0.3), laiton, 0, PIVOT, 0.122);
+  ajouter(lui.g, atelier, arc(0.204, 0.292), laque('#fff8e6'), 0, PIVOT, 0.124);
+  const encre = new T.MeshStandardMaterial({ color: '#4a2408', roughness: 0.7 });
+  const milieu = new T.MeshStandardMaterial({ color: '#d3202a', roughness: 0.5 });
+  for (let i = -4; i <= 4; i++) {
+    const angle = -QUART + i * 0.105;
+    const long = i ? 0.026 : 0.044;
+    const trait = new T.BoxGeometry(i ? 0.005 : 0.011, long, 0.002);
+    const rayon = 0.286 - long / 2;
+    ajouter(lui.g, atelier, trait, i ? encre : milieu, Math.cos(angle) * rayon, PIVOT + Math.sin(angle) * rayon, 0.126)
+      .rotation.z = angle + QUART;
+  }
 
   const fleau = new T.Group();
   fleau.position.set(0, PIVOT, 0.13);
   lui.g.add(fleau);
-  ajouter(fleau, atelier, pave(2 * BRAS + 0.06, 0.045, 0.03, 0.02, 0.006), laiton);
-  const moyeu = ajouter(fleau, atelier, new T.CylinderGeometry(0.036, 0.036, 0.05, 28), acier, 0, 0, 0.02);
-  moyeu.rotation.x = QUART;
 
+  // le bras, épais au milieu et fin au bout
+  const bras = new T.Shape();
+  bras.moveTo(-BRAS, -0.011);
+  bras.bezierCurveTo(-0.2, -0.012, -0.12, -0.05, 0, -0.05);
+  bras.bezierCurveTo(0.12, -0.05, 0.2, -0.012, BRAS, -0.011);
+  bras.lineTo(BRAS, 0.011);
+  bras.bezierCurveTo(0.2, 0.014, 0.12, 0.042, 0, 0.042);
+  bras.bezierCurveTo(-0.12, 0.042, -0.2, 0.014, -BRAS, 0.011);
+  const relief = { depth: 0.018, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 4, curveSegments: 24 };
+  ajouter(fleau, atelier, new T.ExtrudeGeometry(bras, relief), laiton, 0, 0, 0.006);
+  for (const bout of [-1, 1]) {
+    ajouter(fleau, atelier, new T.SphereGeometry(0.024, 24, 16), laiton, bout * (BRAS + 0.012), 0, 0.016);
+  }
+  const moyeu = ajouter(fleau, atelier, new T.CylinderGeometry(0.042, 0.046, 0.02, 36), acier, 0, 0, 0.042);
+  moyeu.rotation.x = QUART;
+  ajouter(fleau, atelier, new T.SphereGeometry(0.018, 20, 14), laiton, 0, 0, 0.05).scale.z = 0.6;
+  const aiguille = new T.Shape();
+  aiguille.moveTo(-0.011, 0);
+  aiguille.lineTo(0.011, 0);
+  aiguille.lineTo(0.0025, -0.262);
+  aiguille.lineTo(-0.0025, -0.262);
+  ajouter(fleau, atelier, new T.ExtrudeGeometry(aiguille, { depth: 0.004, bevelEnabled: false }), milieu, 0, -0.02, 0.028);
+
+  const perle = new T.SphereGeometry(0.0085, 12, 8);
+  const coupelle = tourner([
+    [0, -0.022], [0.1, -0.021], [0.215, -0.012], [0.25, 0.012], [0.262, 0.04], [0.268, 0.043], [0.27, 0.037],
+    [0.256, 0.006], [0.22, -0.02], [0.1, -0.03], [0, -0.031],
+  ].reverse());
   const plateaux = [-1, 1].map((cote) => {
     const plateau = new T.Group();
     lui.g.add(plateau);
-    ajouter(plateau, atelier, pave(0.54, 0.028, 0.14, 0.012, 0.005), laiton, 0, PLATEAU - 0.014, -0.055);
+    ajouter(plateau, atelier, coupelle, laiton, 0, PLATEAU + 0.02, 0.015).scale.z = 0.31;
+    ajouter(plateau, atelier, new T.TorusGeometry(0.018, 0.005, 10, 28), acier, 0, -0.018, -0.012);
+    ajouter(plateau, atelier, new T.SphereGeometry(0.015, 18, 12), laiton, 0, -0.044, -0.012);
 
-    for (const bout of [-1, 1]) {
-      const fil = ajouter(plateau, atelier, new T.CylinderGeometry(0.0045, 0.0045, 1, 8), acier, 0, 0, -0.03);
-      tendre(fil, 0, 0, bout * 0.25, PLATEAU);
+    // deux chaînes de petites perles
+    const PERLES = 34;
+    const chaine = atelier.poser(new T.InstancedMesh(perle, laiton, PERLES * 2));
+    const repere = new T.Matrix4();
+    for (let i = 0; i < PERLES * 2; i++) {
+      const k = (i % PERLES) / (PERLES - 1);
+      const bout = i < PERLES ? -1 : 1;
+      repere.setPosition(bout * 0.258 * k, -0.048 + (PLATEAU + 0.108) * k, -0.012 + 0.027 * k);
+      chaine.setMatrixAt(i, repere);
     }
+    plateau.add(chaine);
     return { g: plateau, cote };
   });
 
   const poids = MASSES.map((masse, i) => {
     const hauteur = 0.07 + masse * 0.021;
     const g = new T.Group();
-    const matiere = laque(COULEURS[i]);
-    ajouter(g, atelier, new T.CylinderGeometry(0.038, 0.041, hauteur, 32), matiere, 0, hauteur / 2);
-    ajouter(g, atelier, new T.CylinderGeometry(0.0395, 0.0395, 0.012, 32), laiton, 0, hauteur * 0.72);
-    ajouter(g, atelier, new T.CylinderGeometry(0.011, 0.014, 0.02, 16), laiton, 0, hauteur + 0.008);
-    ajouter(g, atelier, new T.SphereGeometry(0.018, 18, 12), laiton, 0, hauteur + 0.028);
+    const h = hauteur;
+    const corps = tourner([[0, 0], [0.036, 0], [0.041, 0.006], [0.041, h - 0.018], [0.037, h - 0.006], [0.026, h], [0, h]]);
+    ajouter(g, atelier, corps, laque(COULEURS[i]));
+    ajouter(g, atelier, new T.TorusGeometry(0.041, 0.0045, 10, 40), laiton, 0, 0.014).rotation.x = QUART;
+    ajouter(g, atelier, new T.TorusGeometry(0.041, 0.0045, 10, 40), laiton, 0, h - 0.022).rotation.x = QUART;
+    const bouton = tourner([[0, 0], [0.02, 0], [0.012, 0.007], [0.01, 0.014], [0.021, 0.027], [0.021, 0.036], [0.012, 0.046], [0, 0.048]], 28);
+    ajouter(g, atelier, bouton, laiton, 0, h - 0.001);
     lui.g.add(g);
 
     const lui2 = { masse, g, hauteur, cote: i < 4 ? 0 : 1, x: 0, vol: 1, depart: null };
@@ -214,7 +298,7 @@ export function ficelles(lui, { atelier, son }) {
     [5, 6],
     [3, 4],
   ];
-  const RANGE = [0, 1, 2, 3, 5, 7, 8];
+  const RANGE = [0, 1, 2, 3, 4, 6, 7];
   const COULEURS = ['#f0322c', '#ffc928', '#13a890', '#ff5fae', '#1f9fd0', '#ff8a1f', '#fff3dc'];
   const { laiton, laque, erable, pave } = atelier;
   let places = [5, 6, 1, 0, 8, 7, 3];
@@ -612,7 +696,8 @@ export function paires(lui, { atelier, geste, son }) {
     }
     if (tuile.trouvee || ouvertes.includes(tuile)) return;
     ouvertes.push(tuile);
-    son('deplie', 0.3, 1.9);
+    son('pose', 0.16, 2.3);
+    son('pose', 0.3, 1.55, 0.16);
     if (ouvertes.length < 2) return;
 
     if (ouvertes[0].sorte !== tuile.sorte) {
@@ -633,7 +718,7 @@ export function paires(lui, { atelier, geste, son }) {
   lui.image = (dt) => {
     if (attente > 0 && (attente -= dt) <= 0) {
       cacher();
-      son('deplie', 0.2, 1.6);
+      son('pose', 0.22, 1.35, 0.14);
     }
     for (const tuile of tuiles) {
       const but = tuile.trouvee || ouvertes.includes(tuile) ? 1 : 0;

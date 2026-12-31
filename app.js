@@ -136,7 +136,7 @@ const charger = (nom) =>
 let indices = {};
 const vus = {};
 
-// l'avant-dernier indice montre le coup, le dernier guide jusqu'à la fin
+// pour ces énigmes, le dernier indice est une main qui montre un petit bout
 const COUPS = [
   'circuit',
   'boutons',
@@ -160,6 +160,9 @@ function indice() {
   const cle = scene?.indice;
   const liste = indices[cle];
   if (!liste) return;
+  if (cle in vus) {
+    vus[cle] = Math.min(vus[cle], liste.length - 1); // il y avait plus d'indices avant
+  }
   const papier = trouver('papier');
   if (papier.classList.contains('la') && papier.dataset.c === cle && liste.length === 1) {
     cacher();
@@ -167,7 +170,7 @@ function indice() {
   }
 
   const numero =
-    papier.classList.contains('la') || !(cle in vus) || (COUPS.includes(cle) && vus[cle] === liste.length - 2)
+    papier.classList.contains('la') || !(cle in vus)
       ? (vus[cle] = COUPS.includes(cle)
           ? Math.min((vus[cle] ?? -1) + 1, liste.length - 1)
           : ((vus[cle] ?? -1) + 1) % liste.length)
@@ -193,11 +196,12 @@ function indice() {
   papier.classList.add('la');
   jouer('froisse', 0.2, 0, 1.6);
   scene.cacherCoup();
-  // le rond suffit : le papier s'en va pour laisser voir le jeu
+  // la main suffit : le papier s'en va pour laisser voir le jeu
   clearTimeout(finPapier);
-  finPapier = setTimeout(cacher, COUPS.includes(cle) && numero >= liste.length - 2 ? 2800 : 9000);
-  if (COUPS.includes(cle) && numero >= liste.length - 2) {
-    scene.montrer(numero === liste.length - 1);
+  const guide = COUPS.includes(cle) && numero === liste.length - 1;
+  finPapier = setTimeout(cacher, guide ? 2800 : 9000);
+  if (guide) {
+    scene.montrer();
   }
 }
 

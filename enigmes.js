@@ -67,6 +67,11 @@ export function creerEnigmes({ paquet, S: TAILLE, HT: HAUT, aniso, son, consigne
 
     facade.position.z = 0.02;
     cadenas.add(facade);
+
+    // le boîtier derrière les molettes, on le voit quand le cadenas tombe
+    const boitier = poser(new T.Mesh(atelier.pave(1.44, 0.62, 0.29, 0.1, 0.02), laiton));
+    boitier.position.z = -0.265;
+    cadenas.add(boitier);
     const plaqueLarge = 1.44;
     const plaqueHaute = 0.62;
     const LARGE = 2048;
@@ -262,6 +267,12 @@ export function creerEnigmes({ paquet, S: TAILLE, HT: HAUT, aniso, son, consigne
     cadenas.add(cylindre);
 
     for (const signe of [-1, 1]) {
+      // la molette est pleine : sans ça on voit à travers par le côté
+      const flanc = new T.Mesh(new T.CircleGeometry(RAYON, 60), acier);
+      flanc.rotation.y = signe * QUART;
+      flanc.position.x = (signe * LONGUEUR) / 2;
+      cylindre.add(flanc);
+
       const joue = new T.Mesh(new T.TorusGeometry(RAYON, 0.014, 8, 48), laiton);
       joue.rotation.y = QUART;
       joue.position.x = (signe * LONGUEUR) / 2;

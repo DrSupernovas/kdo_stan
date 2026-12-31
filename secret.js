@@ -1,6 +1,14 @@
 // le code de la carte : chiffré dans carte.bin, la clé est à la fin du lien (après le #)
 export async function lireSecret() {
-  const cle = location.hash.match(/[\w-]{43}/)?.[0];
+  let cle = location.hash.match(/[\w-]{43}/)?.[0];
+  try {
+    // s'il revient plus tard par une adresse coupée, la carte s'ouvre quand même
+    if (cle) {
+      localStorage.setItem('kdo_stan_fin', cle);
+    } else {
+      cle = localStorage.getItem('kdo_stan_fin');
+    }
+  } catch {}
   if (!cle) return null;
 
   try {

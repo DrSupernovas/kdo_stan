@@ -2662,8 +2662,8 @@ export async function creerScene(canvas, mots) {
     get enigmes() {
       return enigmes;
     },
-    montrer(guide) {
-      return enigmes.actif && montrerCoup(enigmes, enigmes.cle, guide);
+    montrer() {
+      return enigmes.actif && montrerCoup(enigmes, enigmes.cle);
     },
     cacherCoup,
     ou(objet) {
